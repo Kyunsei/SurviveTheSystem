@@ -34,6 +34,8 @@ signal follow_stopped
 @export var speed := 10.0                    # world units per second at reference_height
 @export var sprint_multiplier := 3.0
 @export var mouse_sensitivity := 0.004
+## Invert vertical look (mouse and look actions): pushing up looks down.
+@export var invert_y := false
 @export var stick_look_speed := 2.5          # radians per second with the look actions fully pushed
 ## Higher camera = faster movement, so the map scrolls at the same speed on screen.
 @export var speed_scales_with_height := true
@@ -265,7 +267,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _turn(amount: Vector2) -> void:
 	if not _yaw_locked:
 		_yaw -= amount.x
-	_pitch -= amount.y
+	_pitch -= -amount.y if invert_y else amount.y
 	_pitch = clamp(_pitch, deg_to_rad(-89.0), deg_to_rad(89.0))
 	rotation = Vector3(_pitch, _yaw, 0.0)
 

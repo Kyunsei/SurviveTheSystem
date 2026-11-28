@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" uid="uid://fhyxgh24pgus" path="res://Simulationv0.4/Machine/start_button.tscn" id="2_y6c3s"]
 [ext_resource type="PackedScene" uid="uid://bcgucsk1xjnrv" path="res://Simulationv0.4/Machine/machine_shop.tscn" id="3_fyipi"]
 [ext_resource type="PackedScene" uid="uid://ddwid8hp5y3wg" path="res://Simulationv0.4/world/main_planet.tscn" id="3_y6c3s"]
+[ext_resource type="PackedScene" uid="uid://dpnjd2pbf0wlc" path="res://Simulationv0.4/Machine/computer_settings.tscn" id="5_u5peu"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_g61i6"]
 albedo_color = Color(0.36810192, 0.36810198, 0.36810192, 1)
@@ -56,14 +57,10 @@ albedo_color = Color(0, 0, 0, 1)
 material = SubResource("StandardMaterial3D_e5241")
 size = Vector2(200, 200)
 
-[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_uxnku"]
-sky_top_color = Color(0, 0, 0, 1)
-sky_horizon_color = Color(0, 0, 0, 1)
-ground_bottom_color = Color(0, 0, 0, 1)
-ground_horizon_color = Color(0, 0, 0, 1)
+[sub_resource type="PhysicalSkyMaterial" id="PhysicalSkyMaterial_j3tre"]
 
 [sub_resource type="Sky" id="Sky_s7yli"]
-sky_material = SubResource("ProceduralSkyMaterial_uxnku")
+sky_material = SubResource("PhysicalSkyMaterial_j3tre")
 
 [sub_resource type="Environment" id="Environment_2s78a"]
 background_mode = 2
@@ -144,6 +141,9 @@ mesh = SubResource("BoxMesh_g08lk")
 
 [node name="Fabricatorpart" type="Node3D" parent="." unique_id=1023558623]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -40.515553)
+
+[node name="Computer_Settings" parent="Fabricatorpart" unique_id=1054522929 instance=ExtResource("5_u5peu")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.810297, 5.1344547, 9.399593)
 
 [node name="machine_shop" parent="Fabricatorpart" unique_id=1575499750 instance=ExtResource("3_fyipi")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22.898642, 6.455305, 14.236301)

@@ -65,12 +65,19 @@ signal agent_dashed(species, index: int)
 @export var show_key_hints := true           # row of key buttons under the status line
 @export var hint_font_size := 12
 
+@export_group("Talk prompt")
+## Small text above an NPC you can talk to (the outlined one, in Action range).
+@export var show_talk_prompt := true
+## %s = the key bound to Action.
+@export var talk_prompt_text := "Press %s to talk"
+@export var talk_prompt_font_size := 12
+
 @export_group("Attack box (debug)")
 @export var show_hitbox := true              # draw the box when attacking
 @export var hitbox_show_time := 0.25         # seconds the debug box stays visible
 
 enum ControlView { NORTH, CAMERA, FIRST_PERSON }
-@export var control_view := ControlView.NORTH
+@export var control_view := ControlView.CAMERA
 
 ## The pilot this player plays (null = not controlling).
 var pilot: Pilot = null
@@ -119,10 +126,9 @@ var _bar_bg := ColorRect.new()
 var _bar_fill := ColorRect.new()
 var _arrow := MeshInstance3D.new()
 var _status := Label.new()
+var _talk_label := Label.new()
 var _hints := HBoxContainer.new()
 var _hints_sig := ""                         # current content, to rebuild only on change
-var _controls_button := Button.new()
-var _controls_menu: SettingsRemapMenu
 
 
 func _ready() -> void:
@@ -136,7 +142,7 @@ func _ready() -> void:
 	_build_hitbox()
 	_build_hints()
 	_build_eat_circle()
-	_build_controls_button()
+	_build_talk_prompt()
 	if pilots == null and alifemanager != null:
 		pilots = PilotSystem.ensure(alifemanager)
 	_connect_pilot_signals()
@@ -258,10 +264,6 @@ func _dialogue_open() -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("controls_open"):
-		toggle_controls()
-		get_viewport().set_input_as_handled()
-		return
 	if _dialogue_open() or not has_control():
 		return                                   # talking / nothing controlled: no actions
 
@@ -341,6 +343,7 @@ func _process(delta: float) -> void:
 	_update_machine_highlight()
 	_update_energy_bar()
 	_update_eat_circle()                         # after the bar: it sits just above it
+	_update_talk_prompt()
 	_update_arrow()
 	_update_status()
 	if picker == null:
@@ -803,6 +806,44 @@ func _draw_eat_circle() -> void:
 	_eat_circle.draw_arc(c, r, 0.0, TAU, 32, Color(1, 1, 1, 0.8), -1, true)   # outline
 
 
+# --- Talk prompt (above the NPC you can talk to) -----------------------------------
+
+func _build_talk_prompt() -> void:
+	_talk_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_talk_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_talk_label.add_theme_font_size_override("font_size", talk_prompt_font_size)
+	_talk_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.95))
+	_talk_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_talk_label.add_theme_constant_override("outline_size", 4)
+	_talk_label.visible = false
+	_layer.add_child(_talk_label)
+
+
+func _update_talk_prompt() -> void:
+	var sp = target_species
+	var i := target_index
+	var cam := get_viewport().get_camera_3d()
+	if not show_talk_prompt or pilot == null or cam == null or _dialogue_open() \
+			or not (sp is ALIFE_NPC) or i < 0 or i >= sp.npc_data.size() \
+			or sp.npc_data[i] == null or _control_actions() & PlayerInput.ACTION == 0:
+		_talk_label.visible = false
+		return
+
+	_talk_label.text = talk_prompt_text % _key("Action", "Action")
+	# Just above the NPC's head, at its copy near the view, on the planet
+	var q: Vector2 = (sp.renderer3D.multimesh.mesh as QuadMesh).size
+	var center := camera.get_wrap_center()
+	var foot := WorldWrap.curve(WorldWrap.nearest_image(alifemanager.visual_position(sp, i), center), center)
+	var above: Vector3 = foot + Vector3(0.0, q.y * sp.current_size[i] + 0.3, 0.0)
+	if cam.is_position_behind(above):
+		_talk_label.visible = false
+		return
+	var s := _talk_label.get_combined_minimum_size()
+	_talk_label.size = s
+	_talk_label.position = cam.unproject_position(above) - Vector2(s.x * 0.5, s.y)
+	_talk_label.visible = true
+
+
 # --- Status line (top center) ------------------------------------------------------
 
 func _build_status() -> void:
@@ -836,8 +877,12 @@ func _update_status() -> void:
 				held_species.species_name, held_index,
 				_key("Drop"), _key("eat"), _key("throw")]
 	if target_machine != null:
-		var action := "feed it" if held_species != null \
-				else ("stop" if target_machine.running else "start")
+		var action: String
+		if target_machine.has_method("use_label"):
+			action = target_machine.use_label(held_species != null)   # its own word
+		else:
+			action = "feed it" if held_species != null \
+					else ("stop" if target_machine.running else "start")
 		_status.text += "\n%s   ·   %s  %s" % [target_machine.status_text(), _key("use"), action]
 	if pilot != null and pilot.charging:
 		var filled := roundi(pilot.charge * 10.0)
@@ -895,47 +940,3 @@ func spawn_and_control(sname := "", at := Vector3.INF) -> int:
 		camera.follow_distance = clampf(spawn_zoom,
 				camera.follow_min_distance, camera.follow_max_distance)
 	return i
-
-
-# --- Controls (button top right / controls_open (F1) -> key remap menu) -----------------
-
-func _build_controls_button() -> void:
-	_controls_button.text = "Controls"
-	_controls_button.tooltip_text = "Controls (%s)" % _key("controls_open", "F1")
-	_controls_button.focus_mode = Control.FOCUS_NONE   # never steals Space / Enter
-	_controls_button.custom_minimum_size = Vector2(28, 28)
-	_controls_button.pressed.connect(toggle_controls)
-	_layer.add_child(_controls_button)
-	_controls_button.set_anchors_and_offsets_preset(
-			Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
-	_controls_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-
-
-## Opens the key remap menu (or closes it if open). The game is paused while it's open.
-func toggle_controls() -> void:
-	if is_instance_valid(_controls_menu):
-		_controls_menu._on_back()                      # already open: close it
-		return
-
-	if picker != null:
-		picker._tooltip.visible = false                # its _process stops while paused
-	if camera != null:
-		camera.set_mouse_look(false)                   # free the cursor to click the menu
-
-	_controls_menu = SettingsRemapMenu.open(self)
-	# Draw above this node's own layer, so the button and hints stay underneath
-	(_controls_menu.get_parent() as CanvasLayer).layer = _layer.layer + 10
-
-	# Freeze the game so the keys pressed while rebinding don't move anything
-	var was_paused := get_tree().paused
-	get_tree().paused = true
-	_controls_menu.closed.connect(func():
-		get_tree().paused = was_paused
-		_restore_mouse_look())
-
-
-func _restore_mouse_look() -> void:
-	if picker != null:
-		picker._update_mouse_look()                    # also knows whether its menu is open
-	elif camera != null:
-		camera.set_mouse_look(wants_mouse_look())

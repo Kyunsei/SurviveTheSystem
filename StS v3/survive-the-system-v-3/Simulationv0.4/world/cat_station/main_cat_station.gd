@@ -16,4 +16,4 @@ func init():
 	total_time = 0
 	is_ready = true
 	simulation_ready.emit()
-	playercontrol.spawn_and_control("CATRONAUTE", Vector3(50,50,60))
+	playercontrol.spawn_and_control("CATRONAUTE", Vector3(80,60,50))
