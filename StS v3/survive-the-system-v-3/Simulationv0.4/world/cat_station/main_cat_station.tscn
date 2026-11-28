@@ -179,8 +179,6 @@ max_layers = 6
 min_layer_gap = 0.2
 agent_height = 1.0
 baked_grid = ExtResource("12_628pp")
-editor_preview = true
-show_debug = true
 
 [node name="NetSession" type="Node" parent="." unique_id=1287259427 node_paths=PackedStringArray("alifemanager", "sim_manager", "controller", "spawn_point")]
 script = ExtResource("13_628pp")
