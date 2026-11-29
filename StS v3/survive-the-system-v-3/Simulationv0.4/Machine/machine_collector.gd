@@ -18,12 +18,18 @@ extends Machine
 ##   sign/signlabel            Label3D  "Next reward at ..."
 ##   collected_amount_Label3D  Label3D  "Biomass collected x / max"
 ##   InsideMesh                MeshInstance3D  fills up with the biomass
+##
+## InsideMesh: place it in the editor AS IT SHOULD LOOK WHEN FULL (size, scale, position).
+## Its bounds are measured at start; it then grows from its bottom up to that full shape.
+## Works whatever the mesh's origin (centered or at the bottom) and editor scale.
+## Keep it unrotated (or under an unrotated parent): it grows along its local Y.
 
 signal threshold_reached(index: int, reward: int)
 signal mission_completed(max_biomass: float)
+signal win_screen_closed
 
 @export var factor := 0.001                     # collected = biomass x factor
-@export var thresholds: Array[float] = [50.0, 200.0, 1000.0, 2000.0]   # stage sizes, stacked
+@export var thresholds: Array[float] = [500.0, 5000.0, 50000.0, 100000.0]   # stage sizes, stacked
 @export var rewards: Array[int] = [20, 30, 40, 50]   # credits per stage (same order)
 @export var final_reward := 60                 # extra, on top of the last stage's reward
 @export_group("After the mission")
@@ -35,8 +41,9 @@ signal mission_completed(max_biomass: float)
 @export var show_win_screen := true            # false: next mission starts on its own
 @export var win_title := "Mission complete!"
 @export_group("Inside mesh")
-@export var inside_init_height := 3.8
-@export var inside_offset := -3.7
+## false: fill = collected / goal (early stages look tiny when stages grow fast).
+## true: each stage fills an equal share of the tank (4 stages -> 25%, 50%, 75%, 100%).
+@export var fill_by_stage := false
 
 var biomass_collected := 0.0
 var max_biomass := 0.0                         # goal: sum of the stages (computed)
@@ -45,8 +52,13 @@ var _next := 0                                 # next threshold index
 var mission := 1                               # mission number (1, 2, 3...)
 var _credits_this_mission := 0                 # shown on the win screen
 
-signal win_screen_closed
 var _win_layer: CanvasLayer = null
+var _win_prev_mouse := Input.MOUSE_MODE_VISIBLE
+
+# InsideMesh "full" shape, measured at start
+var _inside_scale := Vector3.ONE               # scale as placed in the editor (= full)
+var _inside_aabb_y := 0.0                      # mesh's local bottom (aabb.position.y)
+var _inside_bottom := 0.0                      # bottom of the mesh, in parent space
 
 @onready var _sign: Label3D = get_node_or_null("sign/signlabel")
 @onready var _amount: Label3D = get_node_or_null("collected_amount_Label3D")
@@ -56,13 +68,24 @@ var _win_layer: CanvasLayer = null
 func _ready() -> void:
 	if machine_name == "Machine":
 		machine_name = "Collector"
+	_measure_inside()                          # before super(), in case it moves things
 	super()
 	_label.visible = false                     # the scene has its own labels
 	_compute_goal()
 	_update_texts()
 
 
-## Where each stage ends (stacked), and the goal = the last one.
+## Records InsideMesh's full shape (as placed in the editor).
+func _measure_inside() -> void:
+	if _inside == null:
+		return
+	_inside_scale = _inside.scale
+	var box := _inside.get_aabb()              # local bounds of the mesh
+	_inside_aabb_y = box.position.y
+	_inside_bottom = _inside.position.y + box.position.y * _inside_scale.y
+
+
+## Where each stage ends (stacked), and the goal = the last one. _stage_end(-1) == 0.
 func _stage_end(k: int) -> float:
 	var total := 0.0
 	for n in mini(k + 1, thresholds.size()):
@@ -150,7 +173,7 @@ func _after_mission() -> void:
 		show_win()
 		await win_screen_closed                  # waits for Continue
 	if sim_manager != null and warp_seconds > 0.0:
-		var old :float= sim_manager.simulation_speed
+		var old: float = sim_manager.simulation_speed
 		sim_manager.simulation_speed = warp_speed
 		await get_tree().create_timer(warp_seconds).timeout
 		sim_manager.simulation_speed = old
@@ -167,6 +190,18 @@ func _after_mission() -> void:
 
 # --- Visuals --------------------------------------------------------------------------
 
+## How full the tank is, 0..1.
+func _fill() -> float:
+	if not collecting or _next >= thresholds.size():
+		return 1.0
+	if not fill_by_stage:
+		return clampf(biomass_collected / maxf(max_biomass, 0.001), 0.0, 1.0)
+	# Equal share per stage: whole stages done + progress in the current one
+	var start := _stage_end(_next - 1)
+	var t := (biomass_collected - start) / maxf(thresholds[_next], 0.001)
+	return clampf((_next + clampf(t, 0.0, 1.0)) / thresholds.size(), 0.0, 1.0)
+
+
 func _update_texts() -> void:
 	if _amount:
 		if not collecting:
@@ -179,11 +214,11 @@ func _update_texts() -> void:
 		else:
 			_sign.text = "Next reward at %d Biomass" % roundi(_stage_end(_next))
 	if _inside:
-		var fill := clampf(biomass_collected / maxf(max_biomass, 0.001), 0.0, 1.0)
-		_inside.scale.y = maxf(fill, 0.001)        # never 0: a zero scale breaks the mesh
-		# Mesh centered on its origin (Box / Cylinder): bottom stays at inside_offset,
-		# top rises to inside_offset + inside_init_height when full
-		_inside.position.y = inside_offset + inside_init_height * fill * 0.5
+		# Scale relative to the editor's (full) scale; never 0: a zero scale breaks the mesh
+		var sy := _inside_scale.y * maxf(_fill(), 0.001)
+		_inside.scale = Vector3(_inside_scale.x, sy, _inside_scale.z)
+		# Keep the bottom where it was in the editor, whatever the mesh's origin
+		_inside.position.y = _inside_bottom - _inside_aabb_y * sy
 		_base_pos[_inside] = _inside.position      # keep it when the machine follows the view
 
 
@@ -253,9 +288,6 @@ func show_win() -> void:
 	_win_prev_mouse = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	button.grab_focus.call_deferred()             # Enter / Space also continues
-
-
-var _win_prev_mouse := Input.MOUSE_MODE_VISIBLE
 
 
 ## Closes the win screen (Continue button, or call it from code).

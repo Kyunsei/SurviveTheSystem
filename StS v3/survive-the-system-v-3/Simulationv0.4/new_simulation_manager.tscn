@@ -130,7 +130,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 120, 0, 130)
 
 [node name="machine_shop2" parent="ArtefactManager" unique_id=945088910 instance=ExtResource("14_rqu2l")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 116.015, 42, 128.503)
-follow_view = false
 
 [node name="SPACE SHIP Kyunsei" parent="ArtefactManager" unique_id=997132027 instance=ExtResource("4_55kx7")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 120, 40, 120)

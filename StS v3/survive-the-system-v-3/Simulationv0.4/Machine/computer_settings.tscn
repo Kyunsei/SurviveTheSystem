@@ -3,10 +3,14 @@
 [ext_resource type="Script" uid="uid://c77iweonqgtmu" path="res://Simulationv0.4/Machine/computer_settings.gd" id="1_q1pf5"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_eg1w5"]
+size = Vector3(5, 5, 5)
 
 [node name="Computer_Settings" type="Node3D" unique_id=1054522929]
 script = ExtResource("1_q1pf5")
+machine_name = "Settings"
+interact_range = 5.0
+label_height = 5.0
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=2078653765]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5018656, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
 mesh = SubResource("BoxMesh_eg1w5")

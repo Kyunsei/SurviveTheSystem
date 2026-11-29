@@ -69,8 +69,14 @@ func _process(_delta: float) -> void:
 
 		# Where and which way: the carry point, turned like the carrier
 		# Anchor: in the hands (carry point in front), or on the carrier itself (backpack...)
-		var p: Vector3 = csp.position_array[ci] if isp.held_on_body \
-				else alifemanager.carry_position(csp, ci)
+		# From where the carrier is DRAWN (smooth between ticks: jumps, steps onto a deck...),
+		# not its simulation position, so the model sticks to the sprite at every height
+		var body: Vector3 = alifemanager.visual_position(csp, ci)
+		var p := body
+		if not isp.held_on_body:
+			var sim: Vector3 = csp.position_array[ci]
+			var hand: Vector3 = WorldWrap.nearest_image(alifemanager.carry_position(csp, ci), sim)
+			p = body + (hand - sim)              # same carry offset, from the drawn position
 		var fwd := Vector3.ZERO
 		if "facing" in csp:
 			fwd = csp.facing[ci]

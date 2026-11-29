@@ -21,6 +21,20 @@ static var credits := 4000.0                     # the bank, shared by every sho
 "CLAWS": 0, "POWER_FRUIT":0}
 @export var credits_per_biomass := .10        # credits for one unit of biomass
 @export var close_distance_margin := 0.5      # menu closes when you walk out of range
+## false: a bought item appears in front of the shop. true: straight in your hands.
+@export var spawn_in_hands := false
+## Optional: a Marker3D (e.g. a child of the shop) where bought items appear.
+## Empty: spawn_distance in front of the shop (its -Z, the blue arrow's opposite).
+@export var spawn_point: Node3D
+## How far in front of the shop a bought item appears (world units).
+@export var spawn_distance := 2.0
+## Random spread around that spot, so several items don't stack exactly (world units).
+@export var spawn_spread := 0.3
+## Icon size in the menu, in pixels.
+@export var icon_size := 28
+## Optional pictures: species_name -> Texture2D. Others show their species' own sprite
+## (first frame if it's a sprite sheet).
+@export var icons := {}
 
 var _menu := CanvasLayer.new()
 var _panel := PanelContainer.new()
@@ -28,6 +42,10 @@ var _credits_label := Label.new()
 var _list := VBoxContainer.new()
 var _customer_sp = null                       # who has the menu open
 var _customer_i := -1
+var _player: PlayerController = null          # found in the scene: frees / restores the mouse
+var _pad := false                             # last input came from a controller: buttons take focus
+var _dragging := false
+var _moved := false                           # dragged by the player: it stays where it was put
 
 
 func _ready() -> void:
@@ -68,7 +86,12 @@ func start() -> void:
 
 
 func status_text() -> String:
-	return "%s   ·   %d credits   ·   use: sell / open shop" % [machine_name, roundi(credits)]
+	return "%s   ·   %d credits" % [machine_name, roundi(credits)]
+
+
+## Controller's status line: what the use key does here.
+func use_label(carrying: bool) -> String:
+	return "sell" if carrying else "open shop"
 
 
 func _update_label() -> void:
@@ -81,15 +104,19 @@ func _process(delta: float) -> void:
 	_update_label()                           # credits can change from any shop
 	if _menu.visible:
 		_refresh_menu()
+		_place_panel()
 		# Walked away, died, or released the agent: close
+		# (pilot_id, not player_index: player_index is only set for old species without pilots)
 		var gone: bool = _customer_sp == null or _customer_sp.active_alife_array[_customer_i] == 0 \
-				or _customer_sp.player_index != _customer_i
+				or _customer_sp.pilot_id[_customer_i] < 0
 		if not gone:
 			var p: Vector3 = _customer_sp.position_array[_customer_i]
 			gone = WorldWrap.nearest_image(global_position, p).distance_to(p) \
 					> interact_range + close_distance_margin
 		if gone:
 			close_menu()
+		else:
+			_keep_cursor_free()
 
 
 # --- Credits / buying ----------------------------------------------------------------
@@ -115,12 +142,12 @@ func buy(sname: String) -> bool:
 		push_warning("Shop: no species named %s" % sname)
 		return false
 
-	# New item next to the customer (Build_New_Life doesn't return the index: next free slot)
-	var p: Vector3 = _customer_sp.position_array[_customer_i]
+	# New item in front of the customer (Build_New_Life doesn't return the index: next free slot)
+	var at := _spawn_spot(isp)
 	var j: int = isp.free_indices[isp.free_indices.size() - 1] if isp.free_indices.size() > 0 \
 			else isp.entity_count
 	var before: int = isp.active_entity_count
-	isp.Build_New_Life(am.keep_in_world(p + Vector3(0.5, 0.0, 0.5)), isp.seed_energy)
+	isp.Build_New_Life(at, isp.seed_energy)
 	if isp.active_entity_count == before:
 		print("SHOP: the world is full, can't make %s" % sname)
 		return false
@@ -128,26 +155,167 @@ func buy(sname: String) -> bool:
 	credits -= price
 	credits_changed.emit(credits)
 	bought.emit(sname, price)
-	am.pick_up(_customer_sp, _customer_i, isp, j)   # straight into the hands (if they're free)
+	if spawn_in_hands:
+		am.pick_up(_customer_sp, _customer_i, isp, j)   # straight into the hands (if they're free)
 	print("SHOP: bought %s for %d  ->  %d credits left" % [sname, price, roundi(credits)])
 	_update_label()
-	close_menu()
+	if spawn_in_hands:
+		close_menu()                              # hands full now: nothing more to buy
+	elif _pad:
+		_keep_focus.call_deferred()               # controller: stay on a button you can use
 	return true
 
 
 # --- Menu (built by script) --------------------------------------------------------------
+
+var _close_button: Button
+
+
+## Middle right of the screen, or where the player dragged it (kept on screen).
+func _place_panel() -> void:
+	if not _menu.visible or _dragging:
+		return
+	_panel.reset_size()
+	var screen := _panel.get_viewport_rect().size
+	var pos := _panel.position
+	if not _moved:
+		pos = Vector2(screen.x - _panel.size.x - 24.0, (screen.y - _panel.size.y) * 0.5)
+	_panel.position = pos.clamp(Vector2.ZERO, (screen - _panel.size).max(Vector2.ZERO)).round()
+
+
+## Drag the window with the left mouse button (the buttons keep their own clicks).
+func _on_panel_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_dragging = event.pressed
+		_panel.accept_event()
+	elif event is InputEventMouseMotion and _dragging:
+		_moved = true
+		var screen := _panel.get_viewport_rect().size
+		_panel.position = (_panel.position + event.relative).clamp(
+				Vector2.ZERO, (screen - _panel.size).max(Vector2.ZERO))
+		_panel.accept_event()
+
+
+## Controller: arrow pad moves the selection (ui_up / ui_down), A buys (ui_accept),
+## B closes (ui_cancel). Keyboard or mouse again: the selection goes, keys move the agent.
+func _input(event: InputEvent) -> void:
+	if not _menu.visible:
+		return
+	var from_pad := event is InputEventJoypadButton \
+			or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5)
+	var from_keys = (event is InputEventKey and event.pressed) \
+			or (event is InputEventMouseButton and event.pressed)
+	if from_pad and not _pad:
+		_set_pad(true)
+		_focus_first()
+		_panel.get_viewport().set_input_as_handled()   # this press only selects
+		return
+	if from_keys and _pad:
+		_set_pad(false)                           # the key goes on to the agent / the click
+	# A (ui_accept, or jump): press the selected button. Done here, not left to the GUI,
+	# so it works whatever A is bound to, and only once.
+	if _pad and from_pad and (event.is_action_pressed("ui_accept") \
+			or (InputMap.has_action("jump") and event.is_action_pressed("jump"))):
+		var f := _panel.get_viewport().gui_get_focus_owner()
+		if f is Button and _panel.is_ancestor_of(f) and not f.disabled:
+			f.pressed.emit()                      # buy that item (or Close)
+		_panel.get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("ui_cancel"):
+		close_menu()                              # B on a pad, Esc on the keyboard
+		_panel.get_viewport().set_input_as_handled()
+
+
+func _set_pad(on: bool) -> void:
+	_pad = on
+	var mode := Control.FOCUS_ALL if on else Control.FOCUS_NONE
+	for b in _list.get_children():
+		if b is Button:
+			b.focus_mode = mode
+	if _close_button != null:
+		_close_button.focus_mode = mode
+	if not on:
+		var f := _panel.get_viewport().gui_get_focus_owner()
+		if f != null and _panel.is_ancestor_of(f):
+			f.release_focus()
+
+
+## After a purchase: the selected item may be too expensive now (greyed out, no focus):
+## move to the first one you can still afford.
+func _keep_focus() -> void:
+	_refresh_menu()                               # greyed-out buttons follow the new credits
+	var f :=_panel.get_viewport().gui_get_focus_owner()
+	if f is Button and _panel.is_ancestor_of(f) and not f.disabled:
+		return
+	_focus_first()
+
+
+## The first item you can afford gets the selection (else Close).
+func _focus_first() -> void:
+	if not _menu.visible or not _pad:
+		return
+	for b in _list.get_children():
+		if b is Button and not b.is_queued_for_deletion() and not b.disabled:
+			b.grab_focus()
+			return
+	if _close_button != null:
+		_close_button.grab_focus()
 
 func open_menu(sp, i: int) -> void:
 	_customer_sp = sp
 	_customer_i = i
 	_rebuild_list()
 	_menu.visible = true
+	_keep_cursor_free()
+	_place_panel.call_deferred()                  # once the new buttons have their size
+	if _pad:
+		_focus_first.call_deferred()
 
 
 func close_menu() -> void:
+	var was_open := _menu.visible
+	_dragging = false
+	var f := _panel.get_viewport().gui_get_focus_owner()
+	if f != null and _panel.is_ancestor_of(f):
+		f.release_focus()
 	_menu.visible = false
 	_customer_sp = null
 	_customer_i = -1
+	if was_open:
+		_restore_mouse_look()
+
+
+## Camera / first-person view hide the cursor: give it back while the menu is open.
+func _keep_cursor_free() -> void:
+	var p := _find_player()
+	if p != null and p.camera != null and p.camera.is_mouse_look():
+		p.camera.set_mouse_look(false)
+
+
+func _restore_mouse_look() -> void:
+	var p := _find_player()
+	if p == null:
+		return
+	if p.picker != null:
+		p.picker._update_mouse_look()
+	elif p.camera != null:
+		p.camera.set_mouse_look(p.wants_mouse_look())
+
+
+func _find_player() -> PlayerController:
+	if _player == null:
+		_player = _find(get_tree().root)
+	return _player
+
+
+func _find(node: Node) -> PlayerController:
+	if node is PlayerController:
+		return node
+	for c in node.get_children():
+		var found := _find(c)
+		if found != null:
+			return found
+	return null
 
 
 func _build_menu() -> void:
@@ -163,8 +331,10 @@ func _build_menu() -> void:
 	style.set_content_margin_all(12)
 	_panel.add_theme_stylebox_override("panel", style)
 	_menu.add_child(_panel)
-	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
-	_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)   # placed by hand: _place_panel
+	_panel.mouse_default_cursor_shape = Control.CURSOR_MOVE
+	_panel.gui_input.connect(_on_panel_input)      # drag it anywhere but on a button
+	_panel.add_to_group("blocks_player_input")     # PlayerController: no moving while it has focus
 
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)
@@ -182,10 +352,12 @@ func _build_menu() -> void:
 	col.add_child(_list)
 
 	var close := Button.new()
+	close.name = "Close"
 	close.text = "Close"
-	close.focus_mode = Control.FOCUS_NONE        # keys keep moving the agent
+	close.focus_mode = Control.FOCUS_NONE        # keys keep moving the agent (pad: see _set_pad)
 	close.pressed.connect(close_menu)
 	col.add_child(close)
+	_close_button = close
 
 
 func _rebuild_list() -> void:
@@ -193,12 +365,65 @@ func _rebuild_list() -> void:
 		c.queue_free()
 	for sname in catalog:
 		var b := Button.new()
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(200, 30)
+		b.focus_mode = Control.FOCUS_ALL if _pad else Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(240, icon_size + 8)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.icon = _icon_for(sname)
+		b.expand_icon = true                      # scaled to the button's height...
+		b.add_theme_constant_override("icon_max_width", icon_size)   # ...never wider than this
 		b.set_meta("species", sname)
 		b.pressed.connect(buy.bind(sname))
 		_list.add_child(b)
 	_refresh_menu()
+
+
+## In front of the shop (or at spawn_point), on the floor there.
+func _spawn_spot(isp) -> Vector3:
+	var am: AlifeManager = _customer_sp.alifemanager
+	var at: Vector3
+	if spawn_point != null:
+		at = spawn_point.global_position
+	else:
+		var fwd := -global_transform.basis.z       # the shop's front
+		fwd.y = 0.0
+		fwd = fwd.normalized() if fwd.length_squared() > 1e-6 else Vector3.FORWARD
+		at = global_position + fwd * spawn_distance
+	if spawn_spread > 0.0:
+		var a := randf() * TAU
+		at += Vector3(cos(a), 0.0, sin(a)) * randf() * spawn_spread
+	at = am.keep_in_world(at)
+	# On the floor there (height grid of the item, or the generic walk area)
+	var hg = isp.get("height_grid") if "height_grid" in isp else null
+	if hg == null and am.walk_grid != null and am.walk_species.has(isp):
+		hg = am.walk_grid
+	if hg != null:
+		var fl: float = hg.floor_at(at.x, at.z, at.y + 1.0)
+		if not is_nan(fl):
+			at.y = fl
+	return at
+
+
+## Picture of an item: from `icons`, else its species' sprite (first frame of a sheet).
+var _icon_cache := {}
+
+func _icon_for(sname: String) -> Texture2D:
+	if icons.has(sname):
+		return icons[sname]
+	if _icon_cache.has(sname):
+		return _icon_cache[sname]
+	var tex: Texture2D = null
+	if _customer_sp != null:
+		var isp = _customer_sp.alifemanager.codex.species.get(sname)
+		if isp != null and isp.sprite != null:
+			tex = isp.sprite
+			if isp.hframes > 1 or isp.vframes > 1:
+				var a := AtlasTexture.new()       # sprite sheet: only its first frame
+				a.atlas = tex
+				a.region = Rect2(Vector2.ZERO, Vector2(tex.get_width() / float(isp.hframes),
+						tex.get_height() / float(isp.vframes)))
+				tex = a
+	_icon_cache[sname] = tex
+	return tex
 
 
 ## Prices and greyed-out buttons follow the credits.

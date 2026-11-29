@@ -41,7 +41,9 @@ signal ate(pilot: Pilot, food_species, food_index: int)
 @export var throw_charge_time := 1.0          # seconds to reach full power
 @export var throw_angle_deg := 35.0           # launch angle above the ground
 @export var throw_gravity := 20.0             # world units / s²
-@export var ground_y := 0.0                   # where thrown items land
+@export var ground_y := 0.0                   # where thrown items land (no height grid there)
+## Thrown items hit walls of the height grid (they stop and drop) instead of flying through.
+@export var throw_hits_walls := true
 
 @export_group("Eat")
 @export var eat_hold_time := 1.0              # seconds eat must be held before eating
@@ -519,17 +521,31 @@ func _process_flights(delta: float) -> void:
 			_flights.erase(f)
 			continue
 		var vel: Vector3 = f["vel"]
-		var pos: Vector3 = f["pos"]
+		var prev: Vector3 = f["pos"]
 		vel.y -= throw_gravity * delta
-		pos += vel * delta
-		var landed := pos.y <= ground_y
-		if landed:
-			pos.y = ground_y
+		var pos := prev + vel * delta
 		# Stay in the world: wrap on wrapped axes, stop at the edge otherwise
 		pos = WorldWrap.wrap_into(pos)
 		var ws := WorldWrap.size
 		if WorldWrap.mask.x == 0.0: pos.x = clampf(pos.x, 0.0, ws.x)
 		if WorldWrap.mask.z == 0.0: pos.z = clampf(pos.z, 0.0, ws.z)
+
+		# Height grid (the item's own, or the generic walk area): walls and floors
+		var hg = _flight_grid(sp)
+		if hg != null and throw_hits_walls:
+			# Walls higher than where the item flies stop it: it slides / drops there
+			var r: Vector3 = hg.move(prev, pos, prev.y)
+			if absf(r.x - pos.x) > 0.001 or absf(r.z - pos.z) > 0.001:
+				pos.x = r.x
+				pos.z = r.z
+				vel.x = 0.0
+				vel.z = 0.0
+		var fl := _flight_floor(hg, pos, maxf(prev.y, pos.y))
+		var landed := pos.y <= fl and vel.y <= 0.0
+		if landed:
+			pos.y = fl
+			if "floor_y" in sp and j < sp.floor_y.size():
+				sp.floor_y[j] = fl                # walkers (a thrown player): start on this floor
 		f["vel"] = vel
 		f["pos"] = pos
 		sp.position_array[j] = pos
@@ -539,6 +555,26 @@ func _process_flights(delta: float) -> void:
 			_flights.erase(f)
 			alifemanager.land(sp, j, pos)             # back in the world
 			item_landed.emit(sp, j, pos)
+
+
+## Height grid a thrown agent of species sp lands on: its own (cat, NPC, items...),
+## else the generic walk area if that species is limited by it, else none.
+func _flight_grid(sp):
+	var hg = sp.get("height_grid") if "height_grid" in sp else null
+	if hg == null and alifemanager.walk_grid != null and alifemanager.walk_species.has(sp):
+		hg = alifemanager.walk_grid
+	return hg
+
+
+## Floor under a flying item: the floor (or solid top) under it, searched from `from_y`
+## down; ground_y without a grid, or where the grid has nothing (outside its area).
+func _flight_floor(hg, pos: Vector3, from_y: float) -> float:
+	if hg == null:
+		return ground_y
+	var fl: float = hg.floor_at(pos.x, pos.z, from_y)
+	if is_nan(fl):
+		return ground_y
+	return maxf(fl, hg.solid_top_under(pos.x, pos.z, from_y))
 
 
 ## attack: hit every agent inside a box in front of the agent. Box size, damage and

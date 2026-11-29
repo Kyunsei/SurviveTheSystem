@@ -117,6 +117,9 @@ var _join_btn := Button.new()
 var _leave_btn := Button.new()
 var _status := Label.new()
 var _list := Label.new()
+var _close_btn := Button.new()
+var _centered := false                        # opened in the middle of the screen (machine)
+var _was_visible := false                     # top-left panel visible before that
 
 
 func _ready() -> void:
@@ -152,6 +155,10 @@ func scene_path() -> String:
 
 
 func _process(delta: float) -> void:
+	if _centered:
+		_center_panel()                       # its size changes with the player list
+		if controller != null and controller.camera != null and controller.camera.is_mouse_look():
+			controller.camera.set_mouse_look(false)   # keep the cursor free while it's open
 	if Network.is_client():
 		# Send our input to the host every frame, then draw the mirrored world
 		if controller != null and controller.remote_slot >= 0:
@@ -180,8 +187,55 @@ func between_ticks(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo \
 			and event.physical_keycode == lobby_toggle_key:
-		_panel.visible = not _panel.visible
+		if _centered:
+			close_lobby()
+		else:
+			_panel.visible = not _panel.visible
 		get_viewport().set_input_as_handled()
+	elif _centered and event.is_action_pressed("ui_cancel"):
+		close_lobby()
+		get_viewport().set_input_as_handled()
+
+
+# --- Centered lobby (opened by a NetworkMachine) -----------------------------------------------
+
+## Shows the lobby in the middle of the screen, with a Close button, and frees the cursor.
+func open_lobby_centered() -> void:
+	if _centered:
+		return
+	_was_visible = _panel.visible
+	_centered = true
+	_close_btn.visible = true
+	_panel.visible = true
+	_center_panel()
+	if controller != null and controller.camera != null:
+		controller.camera.set_mouse_look(false)
+
+
+## Back to how it was (top-left panel, or hidden), mouse look as the view wants it.
+func close_lobby() -> void:
+	if not _centered:
+		return
+	_centered = false
+	_close_btn.visible = false
+	_panel.visible = _was_visible
+	_panel.position = Vector2(12, 12)
+	_release_focus()
+	if controller != null:
+		if controller.picker != null:
+			controller.picker._update_mouse_look()
+		elif controller.camera != null:
+			controller.camera.set_mouse_look(controller.wants_mouse_look())
+
+
+func is_lobby_centered() -> bool:
+	return _centered
+
+
+func _center_panel() -> void:
+	_panel.reset_size()
+	var screen := get_viewport().get_visible_rect().size
+	_panel.position = ((screen - _panel.size) * 0.5).round()
 
 
 # --- Input packets ---------------------------------------------------------------------------
@@ -397,6 +451,13 @@ func _build_ui() -> void:
 	box.add_child(_status)
 	_list.add_theme_font_size_override("font_size", 11)
 	box.add_child(_list)
+
+	_close_btn.text = "Close"
+	_close_btn.focus_mode = Control.FOCUS_NONE
+	_close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_close_btn.visible = false                # only in the centered lobby
+	_close_btn.pressed.connect(close_lobby)
+	box.add_child(_close_btn)
 	if pilots != null:
 		pilots.pilot_removed.connect(_on_pilot_removed)
 

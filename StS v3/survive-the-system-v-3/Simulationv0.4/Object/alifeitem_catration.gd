@@ -3,8 +3,8 @@ class_name ALIFE_CAT_RATION
 ## Energy ration: an item you eat (hold eat) to get energy and health back.
 ## Can be bought in the shop: add "ENERGY" to its catalog.
 
-var energy_gain := 100.0              # energy given when eaten
-var health_gain := 100.0              # health given when eaten
+var energy_gain := 500.0              # energy given when eaten
+var health_gain := 500.0              # health given when eaten
 var cap_to_max := true               # not above the eater's max_energy / max health
 
 

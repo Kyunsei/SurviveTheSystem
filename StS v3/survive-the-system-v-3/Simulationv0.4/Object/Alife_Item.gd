@@ -38,8 +38,17 @@ var held_on_body := false               # false: from the hands (in front); true
 var held_offset_with_size := true       # offset x the carrier's size (follows its growth)
 var hide_sprite_when_held := true
 
+#FLOOR (height grid)
+## Where items lie: given by NavWorld like the cat's (add this species' name, e.g. "ITEM",
+## "TORCH", to NavWorld's species_names). null = the flat ground (ground_y), as before.
+var height_grid: HeightGrid = null
+## Items above the floor under them fall onto it (spawned in the air, dropped from a ledge,
+## thrown onto a deck...). World units / s². 0 = no falling, items stay where they are put.
+var item_gravity := 20.0
+
 var uses_left := PackedInt32Array()  # per item
 var _next_use_time := PackedFloat64Array()
+var fall_speed := PackedFloat32Array()  # per item: vertical speed while falling (<= 0)
 
 
 func _init() -> void:
@@ -55,11 +64,65 @@ func _init() -> void:
 	seed_biomass = 1.0
 
 
-## Items don't live: nothing to simulate. (Override if an item should do something
-## on its own, e.g. a lamp running out.)
+func _init_alife_par():
+	super()
+	uses_left = []
+	_next_use_time = []
+	fall_speed = []
+
+
+## Items don't live: the only thing simulated is falling onto the floor under them.
+## (Override if an item should do something on its own, e.g. a lamp running out:
+## call super() to keep the falling.)
 func run_chunk_simulation(start: int, end: int, local_id: int, delta:float,dt: float, sim_speed: float) -> void:
 	spawn_per_chunk[local_id] = PackedInt32Array()
 	remove_per_chunk[local_id] = PackedInt32Array()
+	if item_gravity <= 0.0:
+		return
+	var hg := height_grid
+	var n := mini(end, fall_speed.size())        # sized on the main thread (Build_New_Life)
+	for i in range(start, n):
+		# Only items lying in the world (held = 2, flying = 4 are moved by their carrier / throw)
+		if active_alife_array[i] != AlifeManager.ACTIVE:
+			continue
+		var p := position_array[i]
+		var fl := _item_floor(p, hg)
+		if is_nan(fl):
+			continue                             # nothing to stand on here: left as it is
+		var vy := fall_speed[i]
+		if p.y > fl + 0.001:
+			vy -= item_gravity * delta           # in the air: falls
+			p.y = maxf(p.y + vy * delta, fl)
+			if p.y <= fl:
+				vy = 0.0                         # landed
+		else:
+			p.y = fl                             # on the floor (or a hair under it)
+			vy = 0.0
+		position_array[i] = p
+		fall_speed[i] = vy
+
+
+## Floor under an item at p: the height grid (floor or solid top under it), else ground_y.
+## NAN: nothing to stand on there (outside the walkable area, inside a wall).
+func _item_floor(p: Vector3, hg: HeightGrid) -> float:
+	if hg == null:
+		return ground_y
+	var fl: float = hg.floor_at(p.x, p.z, p.y + 0.05)   # a hair above: the floor it lies on counts
+	if is_nan(fl):
+		return fl
+	return maxf(fl, hg.solid_top_under(p.x, p.z, p.y + 0.05))
+
+
+## Back in the world (dropped, thrown and landed): a little under the floor is put on it
+## (a throw landing in the floor's thickness), above it the item falls in the next ticks.
+func Release_Life(i):
+	super(i)
+	_ensure_item_arrays()
+	fall_speed[i] = 0.0
+	var p := position_array[i]
+	var fl := _item_floor(p, height_grid)
+	if not is_nan(fl) and p.y < fl:
+		position_array[i] = Vector3(p.x, fl, p.z)
 
 
 ## Every item can be picked up.
@@ -131,6 +194,7 @@ func Build_New_Life(pos: Vector3, e: float = seed_energy, lc := 0, col := Color(
 	_ensure_item_arrays()
 	uses_left[i] = max_uses
 	_next_use_time[i] = 0.0
+	fall_speed[i] = 0.0
 
 
 func _ensure_item_arrays() -> void:
@@ -141,6 +205,8 @@ func _ensure_item_arrays() -> void:
 		for k in range(old, entity_count):
 			uses_left[k] = max_uses
 			_next_use_time[k] = 0.0
+	if fall_speed.size() < entity_count:
+		fall_speed.resize(entity_count)          # new entries: 0, not falling
 
 
 ## Same as every species, but a held item with a held_scene isn't drawn as a sprite

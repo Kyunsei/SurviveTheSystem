@@ -65,6 +65,13 @@ signal agent_dashed(species, index: int)
 @export var show_key_hints := true           # row of key buttons under the status line
 @export var hint_font_size := 12
 
+@export_group("Death")
+## "You are dead" + Respawn button in the middle of the screen when your agent dies.
+@export var show_death_screen := true
+@export var death_text := "You are dead"
+## While dead: the free camera's key guide (FlyCamera overlay, bottom right) is shown.
+@export var show_free_camera_help := true
+
 @export_group("Talk prompt")
 ## Small text above an NPC you can talk to (the outlined one, in Action range).
 @export var show_talk_prompt := true
@@ -127,6 +134,9 @@ var _bar_fill := ColorRect.new()
 var _arrow := MeshInstance3D.new()
 var _status := Label.new()
 var _talk_label := Label.new()
+var _death_box := VBoxContainer.new()
+var _dead_species := ""                      # species_name of the agent that died
+var _saved_overlay := -1                     # camera.show_overlay before death (-1 = not saved)
 var _hints := HBoxContainer.new()
 var _hints_sig := ""                         # current content, to rebuild only on change
 
@@ -143,6 +153,7 @@ func _ready() -> void:
 	_build_hints()
 	_build_eat_circle()
 	_build_talk_prompt()
+	_build_death_screen()
 	if pilots == null and alifemanager != null:
 		pilots = PilotSystem.ensure(alifemanager)
 	_connect_pilot_signals()
@@ -263,9 +274,26 @@ func _dialogue_open() -> bool:
 	return box != null and box.is_open
 
 
+## True while a text field has the keyboard (lobby name / address...), or a menu that
+## asked for it has the selection (a node in the group "blocks_player_input" or inside one,
+## e.g. the shop on a controller): the keys / pad drive the menu, the agent stands still.
+func _typing() -> bool:
+	var f := get_viewport().gui_get_focus_owner()
+	if f == null or not f.is_visible_in_tree():
+		return false
+	if f is LineEdit or f is TextEdit:
+		return true
+	var n: Node = f
+	while n != null:
+		if n.is_in_group("blocks_player_input"):
+			return true
+		n = n.get_parent()
+	return false
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if _dialogue_open() or not has_control():
-		return                                   # talking / nothing controlled: no actions
+	if _dialogue_open() or _typing() or not has_control():
+		return                                   # talking / typing / nothing controlled: no actions
 
 	# Views: one at a time
 	if _act_pressed(event, "view_north", [KEY_1, KEY_KP_1]):
@@ -300,9 +328,9 @@ func _build_input() -> PlayerInput:
 	var inp := PlayerInput.new()
 	_seq += 1
 	inp.seq = _seq
-	if _dialogue_open() or not has_control():
+	if _dialogue_open() or _typing() or not has_control():
 		_pressed = 0
-		return inp                               # talking: stand still, no actions
+		return inp                               # talking / typing: stand still, no actions
 
 	# Movement: x = right, y = forward. Analog on a stick, deadzone from the Input Map.
 	var stick := Input.get_vector("left", "right", "down", "up")
@@ -367,6 +395,7 @@ func take_control(sp, i: int) -> void:
 		return
 	pilot = pl
 	pl.poll = _build_input
+	_hide_death()
 	_hitbox_seen = pl.attack_serial
 
 	camera.move_keys_enabled = false                 # movement keys move the agent, not the camera
@@ -391,6 +420,7 @@ func start_remote_view(sp, i: int) -> void:
 	if remote_species == sp and remote_index == i:
 		return
 	var first := remote_species == null
+	_hide_death()
 	remote_species = sp
 	remote_index = i
 	camera.move_keys_enabled = false
@@ -422,6 +452,8 @@ func end_remote_view() -> void:
 	camera.set_first_person(false)
 	camera.stop_follow()
 	control_ended.emit(sp, i)
+	if Network.is_client():
+		_show_death(sp.species_name)             # still connected: the host removed our agent
 
 
 ## Camera / HUD back to normal once our pilot is gone (released, or the agent died).
@@ -430,6 +462,8 @@ func _end_control() -> void:
 		return
 	var sp = pilot.species
 	var i := pilot.index
+	# Released: the agent is still there. Died / eaten: it's gone.
+	var died: bool = sp.active_alife_array[i] == 0 or sp.alive_array[i] == 0
 	pilot.poll = Callable()
 	pilot = null
 	_pressed = 0
@@ -442,6 +476,8 @@ func _end_control() -> void:
 	camera.set_mouse_look(false)
 	camera.set_first_person(false)
 	control_ended.emit(sp, i)
+	if died:
+		_show_death(sp.species_name)
 
 
 var _saved_smoothing := -1.0                     # camera smoothing before control (-1 = none saved)
@@ -583,7 +619,8 @@ func _update_hints() -> void:
 	# Centered, just under the status line
 	var screen := get_viewport().get_visible_rect().size
 	var w := _hints.get_combined_minimum_size().x
-	_hints.position = Vector2((screen.x - w) * 0.5, _status.position.y + _status.size.y + 6.0)
+	var top := _status.position.y + _status.size.y + 6.0 if _status.visible else 12.0
+	_hints.position = Vector2((screen.x - w) * 0.5, top)
 	_hints.visible = true
 
 
@@ -844,6 +881,79 @@ func _update_talk_prompt() -> void:
 	_talk_label.visible = true
 
 
+# --- Death screen (middle of the screen) -------------------------------------------
+
+func _build_death_screen() -> void:
+	_death_box.add_theme_constant_override("separation", 14)
+	_death_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_death_box.visible = false
+	_layer.add_child(_death_box)
+
+	var title := Label.new()
+	title.name = "Title"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 40)
+	title.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3))
+	title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	title.add_theme_constant_override("outline_size", 8)
+	_death_box.add_child(title)
+
+	var btn := Button.new()
+	btn.text = "Respawn"
+	btn.custom_minimum_size = Vector2(160, 40)
+	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn.focus_mode = Control.FOCUS_NONE           # never steals Space / Enter
+	btn.pressed.connect(respawn)
+	_death_box.add_child(btn)
+
+
+func _show_death(species_name: String) -> void:
+	_dead_species = species_name
+	if show_death_screen:
+		(_death_box.get_node("Title") as Label).text = death_text
+		_death_box.visible = true
+		_death_box.reset_size()
+		_death_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+		_death_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_death_box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_set_free_camera_help(true)
+
+
+func _hide_death() -> void:
+	_death_box.visible = false
+	_set_free_camera_help(false)
+
+
+func is_dead() -> bool:
+	return _death_box.visible
+
+
+## Respawn button: a new agent of the same species, where the camera looks
+## (fly there first to choose the spot). Network client: the host spawns it.
+func respawn() -> void:
+	_hide_death()
+	if is_net_client():
+		Network.say_hello()                      # the host gives us a new agent
+		return
+	spawn_and_control(_dead_species)
+
+
+## The FlyCamera's key guide (bottom right): on while dead, back as it was after.
+func _set_free_camera_help(on: bool) -> void:
+	if camera == null or not show_free_camera_help:
+		return
+	if on:
+		if _saved_overlay < 0:
+			_saved_overlay = 1 if camera.show_overlay else 0
+		camera.show_overlay = true
+		camera._overlay.visible = true
+		camera._update_overlay()
+	elif _saved_overlay >= 0:
+		camera.show_overlay = _saved_overlay == 1
+		camera._overlay.visible = camera.show_overlay
+		_saved_overlay = -1
+
+
 # --- Status line (top center) ------------------------------------------------------
 
 func _build_status() -> void:
@@ -864,18 +974,21 @@ func _update_status() -> void:
 	if not is_controlling():
 		_status.visible = false
 		return
-	var view: String = [
-		"[%s] North view" % _key("view_north", "1"),
-		"[%s] Camera view" % _key("view_camera", "2"),
-		"[%s] First person" % _key("view_first_person", "3"),
-	][control_view]
-	_status.text = "Controlling %s #%d   ·   %s   ·   %s  release" % [
-			controlled_species.species_name, controlled_index, view,
-			_key("agent_control", "C")]
-	if held_species != null:
-		_status.text += "\nCarrying %s #%d   ·   %s  drop   ·   hold %s  eat   ·   %s  throw" % [
+	var lines := PackedStringArray()
+	# "Controlling X #0 · view · release": only in debug mode (Settings > General)
+	if SettingsPanel.debug_mode:
+		var view: String = [
+			"[%s] North view" % _key("view_north", "1"),
+			"[%s] Camera view" % _key("view_camera", "2"),
+			"[%s] First person" % _key("view_first_person", "3"),
+		][control_view]
+		lines.append("Controlling %s #%d   ·   %s   ·   %s  release" % [
+				controlled_species.species_name, controlled_index, view,
+				_key("agent_control", "C")])
+	if held_species != null and SettingsPanel.debug_mode:   # debug only
+		lines.append("Carrying %s #%d   ·   %s  drop   ·   hold %s  eat   ·   %s  throw" % [
 				held_species.species_name, held_index,
-				_key("Drop"), _key("eat"), _key("throw")]
+				_key("Drop"), _key("eat"), _key("throw")])
 	if target_machine != null:
 		var action: String
 		if target_machine.has_method("use_label"):
@@ -883,12 +996,14 @@ func _update_status() -> void:
 		else:
 			action = "feed it" if held_species != null \
 					else ("stop" if target_machine.running else "start")
-		_status.text += "\n%s   ·   %s  %s" % [target_machine.status_text(), _key("use"), action]
+		lines.append("%s   ·   %s  %s" % [target_machine.status_text(), _key("use"), action])
 	if pilot != null and pilot.charging:
 		var filled := roundi(pilot.charge * 10.0)
-		_status.text += "\nThrow  [%s%s]  %d%%" % ["■".repeat(filled), "□".repeat(10 - filled),
-				roundi(pilot.charge * 100.0)]
-	_status.visible = true
+		lines.append("Throw  [%s%s]  %d%%" % ["■".repeat(filled), "□".repeat(10 - filled),
+				roundi(pilot.charge * 100.0)])
+	_status.text = "\n".join(lines)
+	_status.reset_size()                         # shrinks when lines go away
+	_status.visible = not lines.is_empty()
 
 
 func _on_button_pressed() -> void:
