@@ -531,6 +531,8 @@ func set_control_view(view: ControlView) -> void:
 				"hidden_id", controlled_index if view == ControlView.FIRST_PERSON else -1)
 
 
+var _planet_sent := NAN                      # planet_radius last sent to the shaders (NAN = never)
+
 ## Little planet: on while controlling (where the endless ground is shown), flat otherwise.
 ## Needs the `planet_radius` Shader Global (float) in the Project Settings.
 func _update_planet() -> void:
@@ -538,10 +540,13 @@ func _update_planet() -> void:
 	var r_planet := sqrt( WorldWrap.size.x * WorldWrap.size.z / (4* PI))
 	planet_radius = r_planet
 	var r := planet_radius if (is_controlling() and planet_view) else 0.0
-	if r == WorldWrap.planet_radius:
+	# Compared with what the SHADERS last got (not WorldWrap): the first frame always sends,
+	# so the Shader Global's default in the Project Settings never stays in use
+	if r == _planet_sent:
 		return
-	WorldWrap.planet_radius = r
-	RenderingServer.global_shader_parameter_set("planet_radius", r)
+	_planet_sent = r
+	WorldWrap.planet_radius = r                   # GDScript side (ship, machines, bars...)
+	RenderingServer.global_shader_parameter_set("planet_radius", r)   # shader side (agents)
 
 
 ## Wrap-around display: only in control modes 1 and 2.

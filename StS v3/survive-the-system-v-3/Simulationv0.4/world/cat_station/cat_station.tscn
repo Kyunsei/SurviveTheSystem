@@ -90,15 +90,20 @@ mesh = SubResource("BoxMesh_f0drq")
 
 [node name="new_ship" parent="." unique_id=761211231 instance=ExtResource("1_f0drq")]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 148.99245, 35.322674, 83.8818)
+follow_view = false
+follow_tilt = null
 
 [node name="start_button" parent="new_ship" unique_id=1408444992 instance=ExtResource("2_y6c3s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5762787e-07, 0.5580349, -8.485916)
 next_scene = ExtResource("3_y6c3s")
 follow_view = false
+follow_tilt = false
 
 [node name="collector" parent="." unique_id=496319087 instance=ExtResource("2_fyipi")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 80.69829, 30.37988, 83.60416)
 factor = 1.0
+follow_view = false
+follow_tilt = false
 interact_range = 8.0
 
 [node name="parkourpart" type="Node3D" parent="." unique_id=934275912]
@@ -180,6 +185,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -40.515553)
 [node name="Computer_Settings" parent="Fabricatorpart" unique_id=1054522929 groups=["navmesh_source"] instance=ExtResource("5_u5peu")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 128.6002, 29.671099, 115.656265)
 follow_view = false
+follow_tilt = false
 
 [node name="KeyHintLabel" type="Label3D" parent="Fabricatorpart/Computer_Settings" unique_id=412756841]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.9321861, 2.6303234, 2.6437006)
@@ -203,9 +209,11 @@ metadata/_custom_type_script = "uid://bv00h7u1xtx16"
 
 [node name="machine_shop" parent="Fabricatorpart" unique_id=1575499750 groups=["navmesh_source"] instance=ExtResource("3_fyipi")]
 transform = Transform3D(-0.44267818, 0, -0.8966806, 0, 1, 0, 0.8966806, 0, -0.44267818, 103.59693, 29.660946, 97.840454)
+follow_tilt = false
 
 [node name="network" parent="Fabricatorpart" unique_id=577134344 groups=["navmesh_source"] instance=ExtResource("7_uxnku")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 114.88423, 29.663713, 115.77734)
+follow_tilt = false
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1771770310 groups=["navmesh_source"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 100, 0, 100)
