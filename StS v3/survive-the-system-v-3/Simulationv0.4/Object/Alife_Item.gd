@@ -22,9 +22,22 @@ class_name ALIFE_ITEM
 ## The PlayerController calls it on the use key for whatever the agent carries.
 
 #ITEM (set in _init)
+## true: the use key does something with it (override _on_use). false (default): holding it,
+## the use key does nothing at all (no attack either), unless it's a weapon.
+var usable := false
 var max_uses := -1                   # uses per item (-1 = unlimited)
 var consumed_when_empty := true      # removed from the world after its last use
 var use_cooldown := 0.3              # seconds between two uses of the same item
+
+
+#NOISE (set in _init): a sound the item makes in a loop, on the ground or in someone's hands
+# (heard through the SoundManager: the nearest noisy objects around the view)
+var noise: AudioStream = null
+var noise_volume_db := 0.0
+
+## Is item i making its noise now? Override it, e.g. a vacuum: return is_on[i]
+func is_noisy(_i: int) -> bool:
+	return true
 
 #HELD LOOK (set in _init): a 3D scene shown in the hands instead of the sprite
 # (needs a HeldSceneManager node in the scene)
@@ -159,6 +172,9 @@ func use(i: int, user_sp: ALIFE, user_i: int) -> bool:
 		return false                             # nothing happened (e.g. no target)
 
 	_next_use_time[i] = now + use_cooldown
+	var snd = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("SoundManager")
+	if snd != null:
+		snd.play_agent("use", [self, user_sp], user_sp, user_i)   # the item's sound, else the user's
 	if uses_left[i] > 0:
 		uses_left[i] -= 1
 		if uses_left[i] == 0 and consumed_when_empty:

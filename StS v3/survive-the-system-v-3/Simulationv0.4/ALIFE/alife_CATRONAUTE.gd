@@ -59,8 +59,23 @@ func _init() -> void:
 	sprint_multiplier = 2.0
 	can_jump = true
 	control_actions = PlayerInput.ALL
-
-
+	sounds = {
+	"attack" : preload("res://assets/Sounds/SurviveTheSystem_SDH_Sounds_ItemSounds_10SpearAttack.wav"),
+	"step" : [preload("uid://nvj706n3tbgf"), preload("uid://dejtbgdxkj1ad"), preload("uid://clvo1uvbh7bu2"), preload("uid://b0fhbucroog6h"),preload("uid://dyw7iqql42sdw")],
+	"jump": preload("uid://wlravsxhtrut"),
+	"land": [preload("res://assets/Sounds/SurviveTheSystem_SDH_Sounds_PlayerSounds_Jump_Land01_Big.wav"),preload("res://assets/Sounds/SurviveTheSystem_SDH_Sounds_PlayerSounds_Jump_Land02_Medium.wav"),preload("res://assets/Sounds/SurviveTheSystem_SDH_Sounds_PlayerSounds_Jump_Land03_Small.wav")],
+	"hurt": [preload("uid://c2i7dpxb4dokr"),preload("uid://b06hffbhwcrf2"),preload("uid://5u51m70ogt5o")],
+	"buy":preload("uid://b582wt07gh3sd"),
+	"use" : preload("uid://bjfnr7ydej47f"),
+	"pickup" : preload("uid://bvtmd5imnmths"),
+	"drop" : preload("uid://cjedux2dkxotk"),
+	"throw": preload("uid://xfqqogrm0rwy") ,
+	"land_item": preload("uid://bjfnr7ydej47f"),
+	"dash": preload("uid://db82k3onoajt6"),
+	"eat" : [preload("uid://dwn65entvgo36"), preload("uid://be2dyyd8785wq"), preload("uid://dsbgechxs50pb")],
+	"death" : preload("uid://d25j74hg27ow2")
+	}
+	sound_volumes = {"attack": -12}
 # ---- Stats --------------------------------------------------------------------------
 
 func _init_alife_par():

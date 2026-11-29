@@ -1,7 +1,7 @@
 [gd_scene format=4 uid="uid://bu7tn4cxtpkt6"]
 
+[ext_resource type="Script" uid="uid://deprlodirqr67" path="res://Simulationv0.4/Machine/view_follow.gd" id="1_5tkjq"]
 [ext_resource type="Texture2D" uid="uid://ngicelgbn2di" path="res://assets/assets kyun/spaceship_texture1.png" id="1_sd7p2"]
-[ext_resource type="Script" uid="uid://dxxowmncrmrvp" path="res://Simulationv0.4/Machine/space_ship.gd" id="1_ugwbu"]
 [ext_resource type="Material" uid="uid://b8f7aa5k2jk3w" path="res://World/spaceship/glass.tres" id="2_ugwbu"]
 [ext_resource type="Script" uid="uid://bv00h7u1xtx16" path="res://Simulationv0.4/Machine/label_3d_input.gd" id="4_efb1q"]
 [ext_resource type="PackedScene" uid="uid://bcgucsk1xjnrv" path="res://Simulationv0.4/Machine/machine_shop.tscn" id="5_5tkjq"]
@@ -497,8 +497,7 @@ shadow_mesh = SubResource("ArrayMesh_websr")
 size = Vector2(6, 3.5)
 
 [node name="new_ship" type="Node3D" unique_id=761211231]
-script = ExtResource("1_ugwbu")
-follow_view = false
+script = ExtResource("1_5tkjq")
 
 [node name="Cable Dispenser to plug" type="MeshInstance3D" parent="." unique_id=879547945]
 transform = Transform3D(100, 0, 0, 0, -1.1920929e-05, 99.99999, 0, -99.99999, -1.1920929e-05, 0, 0, 0)
@@ -626,13 +625,12 @@ script = ExtResource("4_efb1q")
 template = "{up}.{left},{down} ,{right} : Move
 Mouse: Camera
 {sprint} : run
-{dash} : dash
-{use}  : Use OBJECT/MACHINE
+{dash} : dashs
 {Drop} : Drop
 {Action} : interact 
-{pick_up} : pick up s
+{pick_up} : pick up 
 {throw} : throw 
-{attack} : attack 
+{attack} : attack and use object
 
 "
 metadata/_custom_type_script = "uid://bv00h7u1xtx16"

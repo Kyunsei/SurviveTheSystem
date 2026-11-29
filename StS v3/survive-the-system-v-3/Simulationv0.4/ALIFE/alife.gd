@@ -110,6 +110,10 @@ var shadow_from_photo_range := false
 var shadow_params := {}
 var native_shadow := false
 var caster_params := {}
+
+#sound
+var sounds = {}
+var sound_volumes = {}
 #LIFECYCLE
 var growth_rate := 0.25
 var duplication_range := 15

@@ -35,6 +35,17 @@ var player_only := false            # true: only the controlled agent is limited
 ## on the nearest walkable cell within this many cells. Further away: it stays stuck.
 var snap_radius := 8
 
+## Outside the grid: flat walkable ground at ground_height (set by NavWorld). Off: outside
+## is void, never entered (as before). With NavWorld's ground_everywhere, empty cells inside
+## the grid and the space under structures are ground too (baked into heights).
+var outside_is_ground := false
+var ground_height := 0.0
+## World wrap (set by NavWorld from WorldWrap every frame): positions past a border are the
+## same place as the other side. Moves go the short way through the border, lookups wrap.
+var wrap_x := false
+var wrap_z := false
+var world_size := Vector2.ZERO          # x, z
+
 
 ## Settings the grid was built with (NavWorld checks them: a different value = rebake).
 var bake_settings := {}
@@ -56,8 +67,13 @@ func _get_property_list() -> Array:
 	return out
 
 
-## Cell index at (x, z), -1 outside the grid.
+## Cell index at (x, z), -1 outside the grid. On wrapped axes, (x, z) is brought back into
+## the world first: a position past the border reads the cell on the other side.
 func _cell(x: float, z: float) -> int:
+	if wrap_x and world_size.x > 0.0:
+		x = fposmod(x, world_size.x)
+	if wrap_z and world_size.y > 0.0:
+		z = fposmod(z, world_size.y)
 	var cx := int(floorf((x - origin.x) * inv_cell))
 	var cz := int(floorf((z - origin.y) * inv_cell))
 	if cx < 0 or cz < 0 or cx >= w or cz >= d:
@@ -99,6 +115,9 @@ func body_blocked(x: float, z: float, feet: float, ah: float = -1.0) -> bool:
 func floor_at(x: float, z: float, y: float) -> float:
 	var b := _base(x, z)
 	if b < 0:
+		# Outside the grid: the flat ground (if within a step of the feet), else void
+		if outside_is_ground and ground_height <= y + max_step_up:
+			return ground_height
 		return NAN
 	var reach := y + max_step_up
 	for k in layers:
@@ -179,7 +198,9 @@ func spans_at(x: float, z: float) -> PackedFloat32Array:
 ## Highest floor of the cell (any height), NAN if none.
 func height_at(x: float, z: float) -> float:
 	var b := _base(x, z)
-	return heights[b] if b >= 0 else NAN
+	if b < 0:
+		return ground_height if outside_is_ground else NAN
+	return heights[b]
 
 
 func is_walkable(x: float, z: float) -> bool:
@@ -189,7 +210,24 @@ func is_walkable(x: float, z: float) -> bool:
 ## One move, from p (last tick) to q (wanted). Returns Vector3(x, floor, z): the accepted
 ## horizontal spot and the floor height there. Only local values: safe from many threads.
 ## Long moves (fast agents) are checked in steps of half a cell: nothing thin is skipped.
+## Wrapped world: q may already be wrapped (other side of the world): the move goes the
+## short way through the border, and the result is brought back inside the world.
 func move(p: Vector3, q: Vector3, fl: float, ah: float = -1.0) -> Vector3:
+	var dx := q.x - p.x
+	var dz := q.z - p.z
+	if wrap_x and world_size.x > 0.0:
+		dx -= world_size.x * roundf(dx / world_size.x)
+	if wrap_z and world_size.y > 0.0:
+		dz -= world_size.y * roundf(dz / world_size.y)
+	var r := _move_unwrapped(p, Vector3(p.x + dx, q.y, p.z + dz), fl, ah)
+	if wrap_x and world_size.x > 0.0:
+		r.x = fposmod(r.x, world_size.x)
+	if wrap_z and world_size.y > 0.0:
+		r.z = fposmod(r.z, world_size.y)
+	return r
+
+
+func _move_unwrapped(p: Vector3, q: Vector3, fl: float, ah: float = -1.0) -> Vector3:
 	var dx := q.x - p.x
 	var dz := q.z - p.z
 	var dist := sqrt(dx * dx + dz * dz)

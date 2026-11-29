@@ -1,15 +1,15 @@
 class_name NetworkMachine
 extends Machine
 ## A "machine" that opens the multiplayer lobby (NetSession) in the middle of the screen.
-## Use key (through the PilotSystem) or Action key, while it is the outlined machine.
-## Its label shows "Press <use> or <Action>" while you stand next to it.
+## Action key (through the PilotSystem), while it is the outlined machine.
+## Its label shows "Press <Action>" while you stand next to it.
 ## Close the lobby with its Close button, Esc or F2.
 
 ## Optional: empty = found in the scene.
 @export var net_session: NetSession
 ## Optional: empty = found in the scene. Needed for the Action key.
 @export var player: PlayerController
-@export var prompt_text := "Press %s or %s"
+@export var prompt_text := "Press %s"
 
 
 func _ready() -> void:
@@ -30,13 +30,13 @@ func _ready() -> void:
 
 # --- Called by the player controller ------------------------------------------------
 
-## Use key near the machine: open the lobby (never takes the carried item).
+## Action key near the machine: open the lobby (never takes the carried item).
 func interact(_agent_species, _agent_index: int, _held_species, _held_index: int) -> bool:
 	_open_lobby()
 	return false
 
 
-## Carrying something and pressing use: open the lobby too, keep the item.
+## Carrying something and pressing Action: open the lobby too, keep the item.
 func feed(_sp, _j: int) -> bool:
 	_open_lobby()
 	return false
@@ -48,15 +48,6 @@ func start() -> void:
 
 func stop() -> void:
 	_open_lobby()
-
-
-## Action key: the PilotSystem only sends it to agents, so the machine listens itself.
-## _input (not _unhandled_input): the controller would consume the key first.
-func _input(event: InputEvent) -> void:
-	if player != null and player.target_machine == self \
-			and InputMap.has_action("Action") and event.is_action_pressed("Action"):
-		_open_lobby()
-		get_viewport().set_input_as_handled()
 
 
 func _open_lobby() -> void:
@@ -92,7 +83,7 @@ func _update_label() -> void:
 		return
 	if _highlighted:
 		_label.text = "%s\n%s" % [machine_name,
-				prompt_text % [_key("use", "use"), _key("Action", "Action")]]
+				prompt_text % _key("Action", "Action")]
 	else:
 		_label.text = machine_name
 

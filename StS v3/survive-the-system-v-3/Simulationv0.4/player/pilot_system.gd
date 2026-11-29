@@ -45,6 +45,10 @@ signal ate(pilot: Pilot, food_species, food_index: int)
 ## Thrown items hit walls of the height grid (they stop and drop) instead of flying through.
 @export var throw_hits_walls := true
 
+@export_group("Controls")
+## Use key: uses the held item if it can be used, else attacks (use and attack on one key).
+@export var use_or_attack := true
+
 @export_group("Eat")
 @export var eat_hold_time := 1.0              # seconds eat must be held before eating
 
@@ -244,12 +248,18 @@ func _apply(pl: Pilot, delta: float) -> void:
 	if pressed != 0:
 		var item := held_item(pl)
 		var holding: bool = item[0] != null
+		var usable := _usable(item)
+		# Attack: with empty hands or a weapon. Holding anything else, the hands are busy.
+		var attack_ok: bool = not holding or item[0].has_method("weapon_damage_bonus")
 		var can := {
 			PlayerInput.JUMP: true,
 			PlayerInput.DASH: true,
-			PlayerInput.ATTACK: true,
+			# One key for both: holding something usable, that press is a use, not an attack
+			PlayerInput.ATTACK: attack_ok and not (usable and pressed & PlayerInput.USE != 0),
 			PlayerInput.ACTION: true,
-			PlayerInput.USE: pl.target_machine != null or (holding and item[0].has_method("use")),
+			# Use: the held item, else an attack (unless the attack bit already does it)
+			PlayerInput.USE: usable or (use_or_attack and attack_ok \
+					and mask & PlayerInput.ATTACK != 0 and pressed & PlayerInput.ATTACK == 0),
 			PlayerInput.PICK_UP: not holding and pl.target_species != null,
 			PlayerInput.THROW: holding,
 			PlayerInput.DROP: holding,
@@ -286,13 +296,16 @@ func _default_action(pl: Pilot, b: int, item: Array) -> void:
 		PlayerInput.ATTACK:
 			_attack(pl)
 		PlayerInput.ACTION:
-			var t := _interact_target(pl)
-			_interact(pl, t[0], t[1])
-		PlayerInput.USE:
 			if pl.target_machine != null:
-				_use_machine(pl)              # near a machine: feed it / start / stop
+				_use_machine(pl)              # near a machine: feed it / start / stop / open it
 			else:
+				var t := _interact_target(pl)
+				_interact(pl, t[0], t[1])
+		PlayerInput.USE:
+			if _usable(item):
 				item[0].use(item[1], pl.species, pl.index)
+			elif not pl.species.on_control_action(pl, PlayerInput.ATTACK):
+				_attack(pl)                   # nothing to use: attack (species may do its own)
 		PlayerInput.PICK_UP:
 			_pick_up(pl, pl.target_species, pl.target_index)
 		PlayerInput.THROW:
@@ -303,6 +316,15 @@ func _default_action(pl: Pilot, b: int, item: Array) -> void:
 		PlayerInput.EAT:
 			pl.eating = true                  # the circle fills while held
 			pl.eat_progress = 0.0
+
+
+## The carried item does something on the use key: an item with usable = true (or, for
+## other species, a use() method and no `usable` setting).
+func _usable(item: Array) -> bool:
+	var isp = item[0]
+	if isp == null or not isp.has_method("use"):
+		return false
+	return isp.usable if "usable" in isp else true
 
 
 ## [species, local index] of what the pilot's agent carries, or [null, -1].
@@ -411,7 +433,7 @@ func _interact(pl: Pilot, target_sp, j: int) -> void:
 	target_sp.Interact(j, pl.species, pl.index)       # (target index, who, who's index)
 
 
-## use: feed the machine in range what you carry, or start / stop it with empty hands.
+## Action near a machine: feed it what you carry, or start / stop / open it with empty hands.
 func _use_machine(pl: Pilot) -> void:
 	var item := held_item(pl)
 	var m = pl.target_machine

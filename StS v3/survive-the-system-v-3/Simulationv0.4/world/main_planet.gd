@@ -4,7 +4,7 @@ extends SimulationManager
 ## Project Settings > Application > Run > Max FPS (e.g. 60), so a fast PC doesn't
 ## run the simulation faster.
 
-
+@export var player_spawn : Node3D
 
 func init():
 	world.init()
@@ -16,5 +16,7 @@ func init():
 	is_ready = true
 	simulation_ready.emit()
 	await get_tree().create_timer(4).timeout
-	var pos := world.size/2
-	playercontrol.spawn_and_control("CATRONAUTE", Vector3(50,50,60))
+	var pos := player_spawn.global_position
+	print(pos)
+	playercontrol.spawn_and_control("CATRONAUTE", pos)
+	print("spawn")

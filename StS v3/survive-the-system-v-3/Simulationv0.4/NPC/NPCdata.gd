@@ -13,6 +13,15 @@ class_name NpcData
 ## Said every time after that (empty = first_lines again).
 @export var repeat_lines: PackedStringArray = []
 
+@export_group("Voice")
+## Played on each new line (SoundManager). Empty: the NPC species' "dialogue_next" sound.
+@export var voice: AudioStream
+## Pitch of its voice: 1 = normal, higher = smaller / squeakier, lower = bigger / deeper.
+## Several NPCs can share one voice sound and still sound different.
+@export_range(0.5, 2.0, 0.01) var voice_pitch := 1.0
+## Its voice louder / quieter, in dB (-6 = about half as loud).
+@export var voice_volume_db := 0.0
+
 @export_group("Movement")
 ## Wanders around its spot, never further than this (0 = stands still).
 @export var wander_radius := 3.0

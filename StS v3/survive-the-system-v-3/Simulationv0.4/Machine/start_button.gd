@@ -1,38 +1,40 @@
 extends Machine
-## Base machine: stores energy, consumes it while running, refuelled by the player.
-##
-## In control mode, near a machine (it gets a ring on the ground):
-##   Left click / R while carrying an agent: feed it to the machine (biomass -> energy)
-##   Left click / R with empty hands:        start / stop the machine
-##
-## Make a scene per machine type: a Node3D with this script (or a script that extends
-## Machine), and its mesh as a child. Put what it produces in _work().
-## Machines find each other through the "machines" group: no manager needed.
-					# child -> its position in the scene
+## Travel machine: Action near it loads next_scene (through Network when online, so
+## everyone goes together). No energy, never runs.
+## Follows the view like every machine (inside a ship with follow_view: same setting).
 
-@export var next_scene : PackedScene
+@export var next_scene: PackedScene
+## Shown above it while you stand next to it. %s = the Action key.
+@export var prompt_text := "Press %s to travel"
+
+var _leaving := false                        # already changing scene: ignore more presses
+var _highlighted := false
+
 
 func _ready() -> void:
+	_inherit_follow_view()                   # inside the ship: its follow_view setting
 	add_to_group("machines")
 	_build_ring()
-	for c in get_children():
-		if c is Node3D:
-			_base_pos[c] = c.position
+	_build_label()
+	_update_label()
 
 
 # --- Called by the player controller ------------------------------------------------
 
-func interact(agent_species, agent_index: int, held_species, held_index: int) -> bool:
-	if next_scene != null:
-		var net := get_node_or_null("/root/Network")
-		if net != null:
-			net.change_scene(next_scene.resource_path)
-		else:
-			get_tree().change_scene_to_packed.call_deferred(next_scene)
-	return false
+## Action key near it: off to the next scene.
+func interact(_agent_species, _agent_index: int, _held_species, _held_index: int) -> bool:
+	if next_scene == null or _leaving:
+		return false
+	_leaving = true
+	var net := get_node_or_null("/root/Network")
+	if net != null:
+		net.change_scene(next_scene.resource_path)
+	else:
+		get_tree().change_scene_to_packed.call_deferred(next_scene)
+	return false                             # never takes the carried item
 
-## Turn a carried agent into energy. Refused when the machine is full.
-func feed(sp, j: int) -> bool:
+
+func feed(_sp, _j: int) -> bool:
 	return false
 
 
@@ -41,22 +43,49 @@ func start() -> void:
 
 
 func stop() -> void:
-	pass	
+	pass
 
 
 func set_highlight(on: bool) -> void:
 	_ring.visible = on
+	_highlighted = on
+	_update_label()
 
 
-## Text shown in the controller's status line when the player stands next to it.
+## Controller's status line when the player stands next to it.
 func status_text() -> String:
-	return "%s   ·   Energy %d / %d   ·   %s" % [
-			machine_name, roundi(energy), roundi(max_energy), "ON" if running else "OFF"]
+	return "%s   ·   to %s" % [machine_name, _destination()]
 
 
-# --- Running -----------------------------------------------------------------------
+## Controller's status line: what the Action key does here.
+func use_label(_carrying: bool) -> String:
+	return "travel"
 
-func _process(delta: float) -> void:
+
+func _update_label() -> void:
+	if _label == null:
+		return
+	_label.text = machine_name
+	if _highlighted:
+		_label.text += "\n" + prompt_text % _key("Action")
+
+
+## The next scene's file name, e.g. "level_2".
+func _destination() -> String:
+	return next_scene.resource_path.get_file().get_basename() if next_scene != null else "?"
+
+
+func _key(action: String) -> String:
+	if not InputMap.has_action(action):
+		return action
+	var e := ConfigurationSettings.get_event(action, ConfigurationSettings.Slot.KEYBOARD_MOUSE)
+	if e == null:
+		e = ConfigurationSettings.get_event(action, ConfigurationSettings.Slot.CONTROLLER)
+	return ConfigurationSettings.event_to_text(e)
+
+
+# --- Running: nothing (no energy), only follows the view ----------------------------
+
+func _process(_delta: float) -> void:
 	if follow_view:
 		_follow_view()
-	pass

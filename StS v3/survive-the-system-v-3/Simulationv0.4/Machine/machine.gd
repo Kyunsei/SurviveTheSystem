@@ -15,7 +15,11 @@ signal started
 signal stopped
 signal fed(species, index: int, energy_gained: float)
 
+## Drawn where the view shows it: the copy near the view (wrap) on the little planet.
+## Inside another node with follow_view (a ship, another machine): takes its value.
 @export var follow_view := true
+## On the little planet, also lean like the ground under it (else only moved).
+@export var follow_tilt := true
 @export var machine_name := "Machine"
 @export var energy := 0.0
 @export var max_energy := 100.0
@@ -31,10 +35,16 @@ var running := false
 
 var _ring := MeshInstance3D.new()
 var _label := Label3D.new()
-var _base_pos := {}                          # child -> its position in the scene
+var _base_pos := {}                          # (kept for older scripts that fill it)
+var _base_xf := {}                           # visual child -> its transform in the scene
+var _view_ready := false
+var _aabb := AABB()                          # its box (own space): the anchor is found in it
+## Logic -> drawn transform of this frame (children inside it use the same one).
+var view_xf := Transform3D.IDENTITY
 
 
 func _ready() -> void:
+	_inherit_follow_view()
 	add_to_group("machines")
 	_build_ring()
 	_build_label()
@@ -134,17 +144,44 @@ func _work(_delta: float) -> void:
 # --- Visuals -----------------------------------------------------------------------
 
 ## Move the visible children (not the node itself, whose position is the machine's
-## real place for the game logic) to where the machine is DRAWN: the copy near the view
-## (wrap view) bent onto the little planet. Does nothing in a flat, non-wrapped view.
+## real place for the game logic) to where the machine is DRAWN: the wrap copy near the
+## view, on the little planet, as one rigid piece exact at its point nearest the view's
+## center (see ViewBend). Does nothing in a flat, non-wrapped view.
+## Inside a parent that follows the view (the ship): uses the PARENT's placement, so it
+## stays exactly where it belongs on it. Children that follow the view themselves are left
+## alone: they keep their real place and move their own visuals.
 func _follow_view() -> void:
-	var cam := get_viewport().get_camera_3d()
-	var center: Vector3 = (cam as FlyCamera).get_wrap_center() if cam is FlyCamera \
-			else (cam.global_position if cam else global_position)
-	var drawn := WorldWrap.curve(WorldWrap.nearest_image(global_position, center), center)
-	var offset := global_transform.basis.inverse() * (drawn - global_position)
-	for c in _base_pos:
+	if not _view_ready:
+		_setup_view()
+	var parent := get_parent()
+	if parent != null and "view_xf" in parent and parent.follow_view:
+		view_xf = parent.view_xf                  # placed like the ship it's on
+	else:
+		view_xf = ViewBend.view_transform(self, _aabb, follow_tilt)
+	var xf := global_transform
+	var local := xf.affine_inverse() * view_xf * xf
+	for c in _base_xf:
 		if is_instance_valid(c):
-			c.position = _base_pos[c] + offset
+			c.transform = local * _base_xf[c]
+
+
+## Once: which children are visuals (moved with it), their place in the scene, its box.
+func _setup_view() -> void:
+	_view_ready = true
+	_inherit_follow_view()
+	_aabb = ViewBend.local_aabb(self)
+	_base_xf.clear()
+	for c in get_children():
+		if c is Node3D and not ("follow_view" in c):   # a nested machine moves itself
+			_base_xf[c] = c.transform
+
+
+## Inside a node that has follow_view (a ship, another machine): same setting as it.
+func _inherit_follow_view() -> void:
+	var parent := get_parent()
+	if parent != null and "follow_view" in parent:
+		follow_view = parent.follow_view
+
 
 func _build_ring() -> void:
 	# The ring marks the interaction zone on the ground

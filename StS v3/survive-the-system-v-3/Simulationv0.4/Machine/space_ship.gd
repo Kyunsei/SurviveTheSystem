@@ -67,18 +67,6 @@ func _work(_delta: float) -> void:
 
 # --- Visuals -----------------------------------------------------------------------
 
-## Move the visible children (not the node itself, whose position is the machine's
-## real place for the game logic) to where the machine is DRAWN: the copy near the view
-## (wrap view) bent onto the little planet. Does nothing in a flat, non-wrapped view.
-func _follow_view() -> void:
-	var cam := get_viewport().get_camera_3d()
-	var center: Vector3 = (cam as FlyCamera).get_wrap_center() if cam is FlyCamera \
-			else (cam.global_position if cam else global_position)
-	var drawn := WorldWrap.curve(WorldWrap.nearest_image(global_position, center), center)
-	var offset := global_transform.basis.inverse() * (drawn - global_position)
-	for c in _base_pos:
-		if is_instance_valid(c):
-			c.position = _base_pos[c] + offset
 
 
 

@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://byaow76bmm1br"]
+
+[ext_resource type="Script" uid="uid://cl3q2rgl5b6oq" path="res://Simulationv0.4/sound_manager.gd" id="1_01c02"]
+
+[node name="sound manager" type="Node" unique_id=2136665147]
+script = ExtResource("1_01c02")

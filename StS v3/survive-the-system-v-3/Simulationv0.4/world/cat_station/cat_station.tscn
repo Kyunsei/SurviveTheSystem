@@ -81,14 +81,15 @@ fog_sky_affect = 0.0
 [node name="CatStation" type="Node3D" unique_id=678985821]
 
 [node name="ground" type="MeshInstance3D" parent="." unique_id=964825425 groups=["navmesh_source"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 80.69829, 24.592407, 83.60416)
 mesh = SubResource("CylinderMesh_g61i6")
 
 [node name="shipyard" type="MeshInstance3D" parent="." unique_id=1949545467 groups=["navmesh_source"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 43.795288, 2.6011128, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 124.493576, 27.19352, 83.60416)
 mesh = SubResource("BoxMesh_f0drq")
 
 [node name="new_ship" parent="." unique_id=761211231 instance=ExtResource("1_f0drq")]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 68.29416, 10.730267, 0.2776432)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 148.99245, 35.322674, 83.8818)
 
 [node name="start_button" parent="new_ship" unique_id=1408444992 instance=ExtResource("2_y6c3s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5762787e-07, 0.5580349, -8.485916)
@@ -96,7 +97,7 @@ next_scene = ExtResource("3_y6c3s")
 follow_view = false
 
 [node name="collector" parent="." unique_id=496319087 instance=ExtResource("2_fyipi")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.7874737, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 80.69829, 30.37988, 83.60416)
 factor = 1.0
 interact_range = 8.0
 
@@ -104,11 +105,11 @@ interact_range = 8.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -39.51311, 10.937981, 0)
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="parkourpart" unique_id=267019554 groups=["navmesh_source"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.9634972, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 80.69829, 27.555904, 83.60416)
 mesh = SubResource("BoxMesh_rfsjn")
 
 [node name="MeshInstance3D2" type="MeshInstance3D" parent="parkourpart" unique_id=1443078558 groups=["navmesh_source"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21.748768, -4.2597466, -11.199705)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 102.44705, 20.33266, 72.40445)
 mesh = SubResource("BoxMesh_6ug0y")
 
 [node name="KeyHintLabel" type="Label3D" parent="parkourpart/MeshInstance3D2" unique_id=1123717180]
@@ -122,42 +123,42 @@ Press {dash} to DASH"
 metadata/_custom_type_script = "uid://bv00h7u1xtx16"
 
 [node name="MeshInstance3D3" type="MeshInstance3D" parent="parkourpart" unique_id=2054248285 groups=["navmesh_source"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21.749, 1, 0.9285574)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 102.44729, 25.592407, 84.532715)
 mesh = SubResource("BoxMesh_6ug0y")
 
 [node name="MeshInstance3D4" type="MeshInstance3D" parent="parkourpart" unique_id=1662351040 groups=["navmesh_source"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21.749, -1.7417641, -27.052223)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 102.44729, 22.850643, 56.551933)
 mesh = SubResource("BoxMesh_6ug0y")
 
 [node name="Small cone" type="MeshInstance3D" parent="parkourpart" unique_id=525382391 groups=["navmesh_source"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.565357, 5.3620186, 9.210356)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 95.26364, 29.954426, 92.814514)
 mesh = SubResource("CylinderMesh_senyo")
 
 [node name="foodpart" type="Node3D" parent="." unique_id=1625675124]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 34.450264)
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="foodpart" unique_id=1976107902 groups=["navmesh_source"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.0509186, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 80.69829, 29.643326, 83.60416)
 mesh = SubResource("BoxMesh_py78m")
 
 [node name="MeshInstance3D2" type="MeshInstance3D" parent="foodpart" unique_id=2131422795 groups=["navmesh_source"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35023212, 6.903269, 7.85001)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 81.04852, 31.495676, 91.45417)
 mesh = SubResource("BoxMesh_g08lk")
 
 [node name="MeshInstance3D3" type="MeshInstance3D" parent="foodpart" unique_id=1336872679 groups=["navmesh_source"]]
-transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -8.163947, 6.903269, -0.41456223)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 72.53434, 31.495676, 83.1896)
 mesh = SubResource("BoxMesh_g08lk")
 
 [node name="MeshInstance3D4" type="MeshInstance3D" parent="foodpart" unique_id=1311028476 groups=["navmesh_source"]]
-transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 8.8061285, 6.903269, -0.41456223)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 89.50442, 31.495676, 83.1896)
 mesh = SubResource("BoxMesh_g08lk")
 
 [node name="MeshInstance3D5" type="MeshInstance3D" parent="foodpart" unique_id=1308826735 groups=["navmesh_source"]]
-transform = Transform3D(-1, 0, 8.742278e-08, 0, 1, 0, -8.742278e-08, 0, -1, 0.1048193, 6.903269, -8.059269)
+transform = Transform3D(-1, 0, 8.742278e-08, 0, 1, 0, -8.742278e-08, 0, -1, 80.80311, 31.495676, 75.54488)
 mesh = SubResource("BoxMesh_g08lk")
 
 [node name="MeshInstance3D6" type="MeshInstance3D" parent="foodpart" unique_id=1248171870 groups=["navmesh_source"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.1392016, 7.345433, -11.706301)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 74.55909, 31.93784, 71.89786)
 mesh = SubResource("BoxMesh_eg1w5")
 
 [node name="KeyHintLabel" type="Label3D" parent="foodpart/MeshInstance3D6" unique_id=356141264]
@@ -177,7 +178,7 @@ metadata/_custom_type_script = "uid://bv00h7u1xtx16"
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -40.515553)
 
 [node name="Computer_Settings" parent="Fabricatorpart" unique_id=1054522929 groups=["navmesh_source"] instance=ExtResource("5_u5peu")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 47.901917, 5.0786915, 32.05211)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 128.6002, 29.671099, 115.656265)
 follow_view = false
 
 [node name="KeyHintLabel" type="Label3D" parent="Fabricatorpart/Computer_Settings" unique_id=412756841]
@@ -191,25 +192,23 @@ template = "{up}.{left},{down} ,{right} : Move
 Mouse: Camera
 {sprint} : run
 {dash} : dash
-{use}  : Use OBJECT/MACHINE
 {Drop} : Drop
-{Action} : interact 
-{pick_up} : pick up s
+{Action} : interact with NPC/Machine
+{pick_up} : pick up 
 {throw} : throw 
-{attack} : attack 
+{attack} : attack and use object
 
 "
 metadata/_custom_type_script = "uid://bv00h7u1xtx16"
 
 [node name="machine_shop" parent="Fabricatorpart" unique_id=1575499750 groups=["navmesh_source"] instance=ExtResource("3_fyipi")]
-transform = Transform3D(-0.44267818, 0, -0.8966806, 0, 1, 0, 0.8966806, 0, -0.44267818, 22.898642, 5.0685387, 14.236301)
+transform = Transform3D(-0.44267818, 0, -0.8966806, 0, 1, 0, 0.8966806, 0, -0.44267818, 103.59693, 29.660946, 97.840454)
 
 [node name="network" parent="Fabricatorpart" unique_id=577134344 groups=["navmesh_source"] instance=ExtResource("7_uxnku")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 34.185944, 5.071306, 32.173195)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 114.88423, 29.663713, 115.77734)
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1771770310 groups=["navmesh_source"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51.148, 0, 48.702)
-visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 100, 0, 100)
 mesh = SubResource("PlaneMesh_3w5cr")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1517025738]

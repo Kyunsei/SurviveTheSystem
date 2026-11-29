@@ -20,7 +20,7 @@ enum Border { WRAP, WALL }
 var sun_usec := 0.0
 var SUN_energy := 1.0
 var SUN_GRID : PackedFloat32Array
-var SUN_cell_size := Vector3(1.5,30.0,1.5) #/5
+@export var SUN_cell_size := Vector3(1.5,30.0,1.5) #/5
 var SUN_GRID_W : int          # cells along x
 var SUN_GRID_H : int          # cells along y
 var SUN_GRID_D : int          # cells along z

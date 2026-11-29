@@ -139,6 +139,8 @@ func set_yaw_lock(locked: bool, yaw: float = 0.0) -> void:
 ## Mouse look: when on, moving the mouse turns the view directly (no right click),
 ## and the cursor is hidden. Used by control modes 2 and 3.
 func set_mouse_look(on: bool) -> void:
+	if on and _mouse_look:
+		return                                     # already on: keep a free_cursor (Esc) pause
 	_mouse_look = on
 	_look_suspended = false
 	_apply_mouse_mode()

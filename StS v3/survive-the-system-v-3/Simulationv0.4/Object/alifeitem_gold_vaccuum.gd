@@ -47,9 +47,31 @@ func _init() -> void:
 	held_scene_rotation = Vector3(0, 0, 0)         # x, y, z in degrees
 	held_offset_with_size = true                   # offset grows with the carrier
 
-
+	#Sounds (SoundManager): one-shots when switched on / off, the hum while it runs
+	sounds = {
+		"on": preload("uid://bs807phepuktp"),     # TODO: your files
+		"off": preload("uid://cxbp44y0hhh55"),
+		"use": [],                                    # silent: "on" / "off" already say it
+		# TODO: uncomment with your files (drag the file in to get its path / uid)
+		"suck": preload("uid://djjkcctmcs08r"),   # something taken in (once per burst)
+		"full": preload("uid://k57qtuborndm"),   # tank full (then it switches off)
+		#"break": preload("res://sfx/vacuum_break.ogg"), # out of durability
+	}
+	noise = preload("uid://bab1xml8qpx15")              # loops while is_noisy (= while on)
+	noise_volume_db = -16.0
+	sound_volumes = {
+		"on": -20.0,    
+		"off": -20.0,
+	}
+	usable = true                    # the use key switches it on / off
+	max_uses = -1                    # the on / off switch never runs out
 func can_be_eaten(_i: int) -> bool:
 	return false
+
+
+## The hum (noise) only while it's on.
+func is_noisy(i: int) -> bool:
+	return i < is_on.size() and is_on[i] == 1
 
 
 ## Use: switch on / off.
@@ -79,7 +101,20 @@ func _set_on(i: int, on: bool) -> void:
 		return
 	is_on[i] = 1 if on else 0
 	print("VACUUM #%d %s  (tank %s)" % [i, "ON" if on else "OFF", _tank_text(i)])
+	_sound("on" if on else "off", i)
 	toggled.emit(i, on)
+
+
+## A one-shot from vacuum i: from whoever holds it (2D if that's you), else from the vacuum.
+func _sound(event: String, i: int) -> void:
+	var snd = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("SoundManager")
+	if snd == null:
+		return
+	if held_by[i] != -1:
+		var h := alifemanager.split_cid(held_by[i])
+		snd.play_agent(event, [self], h[0], h[1])
+	else:
+		snd.play_agent(event, [self], self, i)
 
 
 func Build_New_Life(pos: Vector3, e: float = seed_energy, lc := 0, col := Color(1, 1, 1, 1)):
@@ -182,6 +217,7 @@ func _suck(i: int) -> void:
 				continue
 			if capacity >= 0 and stored_count[i] >= capacity:
 				print("VACUUM #%d tank full (%s): switching off" % [i, _tank_text(i)])
+				_sound("full", i)
 				_set_on(i, false)                # tank full
 				return
 
@@ -191,6 +227,8 @@ func _suck(i: int) -> void:
 			print("VACUUM #%d sucked %s #%d  ->  tank %s%s" % [i, sp.species_name, j, _tank_text(i),
 					"  FULL" if capacity >= 0 and stored_count[i] >= capacity else ""])
 			sucked.emit(i, sp, j)
+			if taken == 0:
+				_sound("suck", i)                # once per burst, not per agent
 			alifemanager.unlink(sp, j)
 			sp.Remove_Life(j)
 			durability[i] -= durability_per_suck
@@ -213,6 +251,7 @@ func _tank_text(i: int) -> String:
 ## Out of durability: gone.
 func _break(i: int) -> void:
 	print("VACUUM #%d broke (durability 0)" % i)
+	_sound("break", i)
 	_set_on(i, false)
 	alifemanager.unlink(self, i)
 	Remove_Life(i)

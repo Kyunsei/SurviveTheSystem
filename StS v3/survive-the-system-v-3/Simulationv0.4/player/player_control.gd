@@ -580,15 +580,15 @@ func _current_hints() -> Array:
 	if controlled_species.can_jump:
 		add.call(PlayerInput.JUMP, "jump", "jump")
 	add.call(PlayerInput.DASH, "dash", "dash")
-	add.call(PlayerInput.ATTACK, "attack", "attack")
-	var pick := _key("pick_up")
+	# Use and attack: one chip when they share a key (use what you hold, else attack)
 	var use := _key("use")
-	if pick == use and mask & PlayerInput.PICK_UP != 0 and mask & PlayerInput.USE != 0:
-		hints.append([pick, "pick up / use"])
+	if use == _key("attack") and mask & PlayerInput.USE != 0 and mask & PlayerInput.ATTACK != 0:
+		hints.append([use, "attack / use"])
 	else:
-		add.call(PlayerInput.PICK_UP, "pick_up", "pick up")
-		add.call(PlayerInput.USE, "use", "use")
-	add.call(PlayerInput.ACTION, "Action", "interact")
+		add.call(PlayerInput.ATTACK, "attack", "attack")
+		add.call(PlayerInput.USE, "use", "use / attack" if mask & PlayerInput.ATTACK != 0 else "use")
+	add.call(PlayerInput.PICK_UP, "pick_up", "pick up")
+	add.call(PlayerInput.ACTION, "Action", "talk / machine")
 	add.call(PlayerInput.DROP, "Drop", "drop")
 	add.call(PlayerInput.EAT, "eat", "hold to eat")
 	add.call(PlayerInput.THROW, "throw", "hold to throw")
@@ -996,7 +996,7 @@ func _update_status() -> void:
 		else:
 			action = "feed it" if held_species != null \
 					else ("stop" if target_machine.running else "start")
-		lines.append("%s   ·   %s  %s" % [target_machine.status_text(), _key("use"), action])
+		lines.append("%s   ·   %s  %s" % [target_machine.status_text(), _key("Action"), action])
 	if pilot != null and pilot.charging:
 		var filled := roundi(pilot.charge * 10.0)
 		lines.append("Throw  [%s%s]  %d%%" % ["■".repeat(filled), "□".repeat(10 - filled),
@@ -1004,6 +1004,15 @@ func _update_status() -> void:
 	_status.text = "\n".join(lines)
 	_status.reset_size()                         # shrinks when lines go away
 	_status.visible = not lines.is_empty()
+
+
+## The simulation is built: species, offsets and contact grid exist (pilots need them).
+func _world_ready() -> bool:
+	if alifemanager == null or alifemanager.codex == null or alifemanager.species_array.is_empty():
+		return false
+	if pilots == null:
+		pilots = PilotSystem.ensure(alifemanager)
+	return pilots._world_ready() and pilots.is_inside_tree()
 
 
 func _on_button_pressed() -> void:
@@ -1017,10 +1026,17 @@ func _on_button_pressed() -> void:
 @export var spawn_zoom := 6.0                  # camera distance to the spawned agent (0 = keep)
 
 ## Spawns an agent of species `sname` (default: spawn_species) and takes control of it.
-## at = Vector3.INF: where the camera looks (on the ground). Returns its index, -1 if it failed.
+## at: where (its height is kept, then put on the floor there: deck, platform, ground).
+## at = Vector3.INF: where the camera looks, on the ground.
+## Called before the world is ready (e.g. from _ready): it waits, and spawns once it is.
+## Returns its index, -1 if it failed or was postponed.
 func spawn_and_control(sname := "", at := Vector3.INF) -> int:
 	if is_net_client():
 		return -1                                # the host spawns the players' agents
+	if not _world_ready():
+		# Too early (simulation not built yet): try again next frame
+		get_tree().process_frame.connect(spawn_and_control.bind(sname, at), CONNECT_ONE_SHOT)
+		return -1
 	if alifemanager.tick_running():
 		# Pipelined tick running: spawn right after it (arrays are busy now)
 		alifemanager.when_free(spawn_and_control.bind(sname, at))
@@ -1034,8 +1050,12 @@ func spawn_and_control(sname := "", at := Vector3.INF) -> int:
 
 	if at == Vector3.INF:
 		at = camera.get_wrap_center()                # the point the camera looks at
-	at.y = ground_y
+		at.y = ground_y
 	at = alifemanager.keep_in_world(at)
+	# On the floor there (the species' height grid: deck, platform...), else as given
+	var fl: float = sp.floor_under(at + Vector3(0.0, 1.0, 0.0))
+	if not is_nan(fl):
+		at.y = fl
 
 	# Build_New_Life doesn't return the index: it's the next free slot
 	var i: int = sp.free_indices[sp.free_indices.size() - 1] if sp.free_indices.size() > 0 \
@@ -1049,6 +1069,8 @@ func spawn_and_control(sname := "", at := Vector3.INF) -> int:
 	if spawn_as_adult:
 		sp.current_life_state[i] = sp.max_life_cycle
 		sp.current_energy_array[i] = sp.max_energy * 0.8
+	if "floor_y" in sp and i < sp.floor_y.size():
+		sp.floor_y[i] = at.y                     # walkers (cat): start on this floor, not ground_y
 
 	take_control(sp, i)
 	if spawn_zoom > 0.0:

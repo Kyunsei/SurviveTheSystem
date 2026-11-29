@@ -2,11 +2,12 @@ class_name Shop
 extends Machine
 ## Shop: a machine whose currency is BIOMASS.
 ##
-## Near the shop (ring on the ground), with the use key:
+## Near the shop (ring on the ground), with the Action key:
 ##   carrying a vacuum (or anything with empty_tank): its tank is emptied into credits
 ##   carrying any other agent:                        sold, its biomass becomes credits
 ##   empty hands:                                     opens the shop menu (click to buy)
-## A bought item appears straight in your hands (or next to you if they're full).
+## A bought item appears in front of the shop (or at spawn_point, or in your hands).
+## Follows the view like every machine (inside a ship with follow_view: same setting).
 ##
 ## Credits are shared by every shop (one bank), see Shop.credits.
 ## Make a scene: a Node3D with this script and a mesh child, like any machine.
@@ -50,14 +51,15 @@ var _moved := false                           # dragged by the player: it stays 
 
 func _ready() -> void:
 	machine_name = machine_name if machine_name != "Machine" else "Shop"
-	super()
+	super()                                       # Machine: follow_view from the parent too
 	_build_menu()
+
 
 
 
 # --- Machine overrides -------------------------------------------------------------
 
-## use key near the shop.
+## Action key near the shop.
 func interact(agent_species, agent_index: int, held_species, held_index: int) -> bool:
 	# A vacuum: empty its tank into credits, keep the vacuum
 	if held_species != null and held_species.has_method("empty_tank"):
@@ -382,7 +384,7 @@ func _spawn_spot(isp) -> Vector3:
 	var am: AlifeManager = _customer_sp.alifemanager
 	var at: Vector3
 	if spawn_point != null:
-		at = spawn_point.global_position
+		at = _real_position(spawn_point)
 	else:
 		var fwd := -global_transform.basis.z       # the shop's front
 		fwd.y = 0.0
@@ -401,6 +403,16 @@ func _spawn_spot(isp) -> Vector3:
 		if not is_nan(fl):
 			at.y = fl
 	return at
+
+
+## Where a node really is for the game: a visual child moved by the view (this shop's, or
+## its parent's, e.g. a marker on the ship) is read from its place in the scene, not from
+## where it's drawn on the little planet.
+func _real_position(n: Node3D) -> Vector3:
+	var p := n.get_parent()
+	if p != null and "_base_xf" in p and p._base_xf.has(n):
+		return (p.global_transform * p._base_xf[n]).origin
+	return n.global_position
 
 
 ## Picture of an item: from `icons`, else its species' sprite (first frame of a sheet).

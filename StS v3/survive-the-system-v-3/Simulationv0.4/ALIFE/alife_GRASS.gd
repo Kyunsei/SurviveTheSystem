@@ -54,7 +54,7 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 	var photo_rate := 1.0
 	var opt := float(photo_optimal_value)
 	var inv_2w2 :float= 1.0 / (2.0 * photo_optimal_width * photo_optimal_width)
-	var feed_below := FEED_BELOW
+	var feed_below := FEED_BELOW * sim_speed
 	var decay := 0.1 * step                      # corpse biomass lost per tick
 	var upkeep := UPKEEP * step                  # energy lost per tick
 	var dup_at := seed_energy * 1.5
@@ -80,7 +80,7 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 			var up := sc + sun_W                 # needs a layer above
 			var x: float = sun_grid[up] / maxf(sun_stamp[up] + 1.0, photo_rate) - opt
 			e += photo_rate * exp(-x * x * inv_2w2) / maxf(sun_stamp[sc], photo_rate) * step
-
+			
 		#--------Growth
 		var life := current_life_state[i]
 		var cost: float = costs[life]
@@ -91,8 +91,7 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 			e -= cost
 
 		#--------maintain cost
-		e -= upkeep
-
+		e -= upkeep 
 		#--------DEATH
 		if e < 0.0 or current_health[i] < 0.0:
 			alive_array[i] = 0
@@ -103,7 +102,7 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 			e -= seed_energy
 
 		current_energy_array[i] = e
-
+		
 	spawn_per_chunk[local_id] = local_pending_spawn_id
 	remove_per_chunk[local_id] = local_pending_remove_id
 

@@ -93,6 +93,19 @@ signal built(grid: HeightGrid)
 	set(v):
 		solid_edges = v
 		_refresh_editor()
+## Flat walkable ground everywhere the level doesn't say otherwise: outside the grid, in
+## empty cells, and under structures (walls / hulls still block through their geometry).
+## You don't need a big flat mesh over the whole world: the grid only covers the structures
+## (much less memory). Off: anything without a floor is void, as before.
+@export var ground_everywhere := true:
+	set(v):
+		ground_everywhere = v
+		_refresh_editor()
+## Height of that ground.
+@export var ground_height := 0.0:
+	set(v):
+		ground_height = v
+		_refresh_editor()
 
 @export_group("Baked grid")
 ## Use the grid saved in the editor (fast start). Off: build it at every start (slow).
@@ -227,6 +240,11 @@ func _process(delta: float) -> void:
 func _assign() -> void:
 	if not is_built or alifemanager == null:
 		return
+	# The world's wrap, read by the grid's moves and lookups (WorldWrap is set up at start)
+	if grid != null:
+		grid.wrap_x = WorldWrap.mask.x > 0.0
+		grid.wrap_z = WorldWrap.mask.z > 0.0
+		grid.world_size = Vector2(WorldWrap.size.x, WorldWrap.size.z)
 	var walkers := {}
 	for sp in alifemanager.species_array:
 		var listed: bool = species_names.is_empty() or sp.species_name in species_names
@@ -310,6 +328,8 @@ func _build_grid() -> HeightGrid:
 	g.block_layers = maxi(max_block_layers, 1)
 	g.snap_radius = maxi(ceili(snap_radius / g.cell), 1)
 	g.body_margin = clampf(g.cell, 0.1, max_step_up)
+	g.outside_is_ground = ground_everywhere
+	g.ground_height = ground_height
 
 	var nm := navigation_region.navigation_mesh if navigation_region != null else null
 	if nm == null or nm.get_polygon_count() == 0:
@@ -405,6 +425,9 @@ func _build_grid() -> HeightGrid:
 				if is_void:
 					break
 			if is_void:
+				if ground_everywhere:
+					g.heights[b] = ground_height       # nothing here: the flat ground
+					walkable += 1
 				continue
 			var n := 0
 			if not spans.is_empty():
@@ -413,6 +436,7 @@ func _build_grid() -> HeightGrid:
 					n += 1
 					if n >= g.layers:
 						break
+				n = _add_ground(g, b, n)           # the ground under it (its spans still block)
 				if n == 0:
 					walls += 1                     # only steep / thin geometry: a wall
 					continue
@@ -436,6 +460,7 @@ func _build_grid() -> HeightGrid:
 					g.heights[b] = highest
 					n = 1
 					walls += 1
+				n = _add_ground(g, b, n)
 			walkable += 1
 			if n > 1:
 				multi += 1
@@ -443,6 +468,17 @@ func _build_grid() -> HeightGrid:
 	print("NavWorld: height grid %d x %d x %d floors: %d cells with a floor, %d with several, %d walls / edges" % [
 			g.w, g.d, g.layers, walkable, multi, walls])
 	return g
+
+
+## ground_everywhere: the flat ground as the cell's lowest floor, under its other floors
+## (if there's room for one more, and it's clearly below them). Returns the floor count.
+func _add_ground(g: HeightGrid, b: int, n: int) -> int:
+	if not ground_everywhere or n >= g.layers:
+		return n
+	if n > 0 and g.heights[b + n - 1] - ground_height < min_layer_gap:
+		return n                                   # a floor already at ground level
+	g.heights[b + n] = ground_height
+	return n + 1
 
 
 ## Surface heights of one sample point -> its floors: highest first, merged when
@@ -733,6 +769,7 @@ func _bake_signature() -> Dictionary:
 		"min_layer_gap": min_layer_gap, "agent_height": agent_height,
 		"walls_from_geometry": walls_from_geometry, "solid_edges": solid_edges,
 		"snap_to_geometry": snap_to_geometry, "max_slope": slope,
+		"ground_everywhere": ground_everywhere, "ground_height": ground_height,
 	}
 
 
@@ -751,6 +788,8 @@ func _apply_runtime_settings(g: HeightGrid) -> void:
 	g.player_only = only_controlled
 	g.snap_radius = maxi(ceili(snap_radius / g.cell), 1)
 	g.body_margin = clampf(g.cell, 0.1, max_step_up)
+	g.outside_is_ground = ground_everywhere
+	g.ground_height = ground_height
 
 
 func _bake_to_file() -> void:

@@ -16,12 +16,17 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 run/max_fps=200
 config/icon="res://icon.svg"
 
+[audio]
+
+buses/default_bus_layout="uid://lo27jq5xi1a2"
+
 [autoload]
 
 GlobalSimulationParameter="*uid://cs1kg38iymtos"
 ConfigurationSettings="*uid://b4cg34gwe4jl1"
 DialogueBox="*uid://da0jnyttrnl3f"
 Network="*uid://b4upeetipki1f"
+SoundManager="*uid://cl3q2rgl5b6oq"
 
 [display]
 
