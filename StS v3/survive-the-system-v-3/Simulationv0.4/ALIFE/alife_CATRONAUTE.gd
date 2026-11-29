@@ -210,7 +210,7 @@ func run_chunk_simulation( start: int, end: int,local_id:int,delta:float, dt: fl
 				new_v = Vector3(randf_range(-1, 1), 0.0, randf_range(-1, 1)) # small nudge
 
 	#--------maintain cost
-		_energy += -1.0 * step                      # 2 energy / s
+		_energy += -.25 * step                      # 2 energy / s
 
 	#--------DEATH
 		if _energy < 0 or current_health[i] < 0:
