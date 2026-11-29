@@ -73,6 +73,8 @@ world = NodePath("WorldManager")
 alifemanager = NodePath("AlifeManager")
 render_manager = NodePath("AlifeRendererManager")
 playercontrol = NodePath("PlayerController")
+pipelined_tick = true
+max_tick_delta = 1.0
 
 [node name="WorldManager" type="Node" parent="." unique_id=1919047462 node_paths=PackedStringArray("controller")]
 script = ExtResource("2_628pp")
@@ -208,6 +210,7 @@ alifemanager = NodePath("../AlifeManager")
 sim_manager = NodePath("..")
 controller = NodePath("../PlayerController")
 spawn_point = NodePath("../SPAWNERS/playerspot")
+interest_radius = 80.0
 metadata/_custom_type_script = "uid://cl7etd8s32kjr"
 
 [node name="settings" type="CanvasLayer" parent="." unique_id=112622130]
