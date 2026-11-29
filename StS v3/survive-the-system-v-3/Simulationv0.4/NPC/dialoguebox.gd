@@ -4,9 +4,11 @@ extends CanvasLayer
 ##
 ## DialogueBox.start(npc_data, first_time, on_done) shows the lines one by one with a
 ## typing effect. Action / Space / Enter / left click: finish the line, then next line;
-## after the last one it closes and calls on_done. Esc: close now.
-## While open: the cursor is free and the game doesn't get those keys or the mouse
-## (PlayerController also stops the agent: see is_open).
+## after the last one it closes and calls on_done.
+## Leaving early: Esc / B, or any other action button (jump, attack, use, drop...), or
+## walking away (the NPC closes it past its talk_range).
+## While open: the cursor is free and the game doesn't get those keys or the mouse; the
+## agent can still walk (PlayerController: movement only, no actions, see is_open).
 
 signal started(npc: NpcData)
 signal finished(npc: NpcData)
@@ -16,6 +18,10 @@ signal finished(npc: NpcData)
 var is_open := false
 
 var _npc: NpcData = null
+## The NPC talking now (null when closed). Read by the SoundManager (its voice).
+var npc: NpcData:
+	get:
+		return _npc
 var _lines := PackedStringArray()
 var _index := 0
 var _shown := 0.0                              # characters shown of the current line
@@ -110,11 +116,24 @@ func _input(event: InputEvent) -> void:
 			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)
 	if next:
 		_advance()
-	elif event.is_action_pressed("ui_cancel"):
-		close()
+	elif event.is_action_pressed("ui_cancel") or _leaves(event):
+		close()                                # Esc / B, or another action button
 	# While talking, the game gets no clicks, no mouse look, no action keys
 	if next or event is InputEventMouse or event.is_action_type():
 		get_viewport().set_input_as_handled()
+
+
+## Any agent action button (jump, attack, use, drop, eat, throw, dash...) leaves the
+## conversation. Not sprint (held while walking away), not the movement keys (walking away
+## closes it through the NPC's talk_range), not the "next" ones (handled before).
+func _leaves(event: InputEvent) -> bool:
+	if not event.is_pressed() or event.is_echo() or event is InputEventMouse:
+		return false
+	for b in PlayerInput.ACTIONS:
+		var action: String = PlayerInput.ACTIONS[b]
+		if b != PlayerInput.SPRINT and InputMap.has_action(action) and event.is_action_pressed(action):
+			return true
+	return false
 
 
 func _build() -> void:

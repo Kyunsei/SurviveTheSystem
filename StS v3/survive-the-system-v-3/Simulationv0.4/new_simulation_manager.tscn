@@ -122,8 +122,26 @@ interact_range = 8.0
 [node name="TP_machine2" parent="ArtefactManager" unique_id=827798690 instance=ExtResource("11_23ro3")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 110, 1, 120)
 tp_pos = Vector3(120, 42, 120)
+change_species_ground = null
 new_ground = 41.0
+prompt_text = null
+follow_view = null
+follow_tilt = null
+tilt_scale = null
+flat_zone_size = null
+flat_zone_center = null
+flat_zone_margin = null
+outside_anchor = null
+anchor_transition = null
+show_flat_zone = null
+energy = null
+max_energy = null
+consumption = null
+energy_per_biomass = null
+start_running = null
 interact_range = 5.0
+label_height = null
+net_sync_interval = null
 
 [node name="machine_shop" parent="ArtefactManager" unique_id=1575499750 instance=ExtResource("14_rqu2l")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 120, 0, 130)
@@ -134,14 +152,50 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 116.015, 42, 128.503)
 [node name="SPACE SHIP Kyunsei" parent="ArtefactManager" unique_id=997132027 instance=ExtResource("4_55kx7")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 120, 40, 120)
 script = ExtResource("5_1bjow")
+follow_view = null
+follow_tilt = null
+tilt_scale = null
+flat_zone_size = null
+flat_zone_center = null
+flat_zone_margin = null
+outside_anchor = null
+anchor_transition = null
+show_flat_zone = null
+machine_name = null
+energy = null
+max_energy = null
+consumption = null
+energy_per_biomass = null
+start_running = null
+interact_range = null
+label_height = null
+net_sync_interval = null
 
 [node name="TP_machine2" type="Node3D" parent="ArtefactManager/SPACE SHIP Kyunsei" unique_id=45674601]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.32833672, 3.33107)
 script = ExtResource("5_cu670")
 tp_pos = Vector3(120, 0, 120)
+change_species_ground = null
+new_ground = null
+prompt_text = null
 follow_view = false
+follow_tilt = null
+tilt_scale = null
+flat_zone_size = null
+flat_zone_center = null
+flat_zone_margin = null
+outside_anchor = null
+anchor_transition = null
+show_flat_zone = null
 machine_name = "Teleport"
+energy = null
+max_energy = null
+consumption = null
+energy_per_biomass = null
+start_running = null
 interact_range = 3.0
+label_height = null
+net_sync_interval = null
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="ArtefactManager/SPACE SHIP Kyunsei/TP_machine2" unique_id=2063132479]
 mesh = SubResource("CylinderMesh_3bbrk")

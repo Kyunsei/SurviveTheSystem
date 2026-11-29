@@ -85,6 +85,40 @@ uniform vec3 wrap_axes = vec3(0.0);
 global uniform vec3 wrap_center;
 global uniform float planet_radius;
 
+// Platforms (ViewBend): agents inside a platform's zone are drawn with the platform's rigid
+// placement (glued to its deck, leaning with it) instead of the planet bend. One row per
+// platform, 8 texels: 0-2 world -> zone space (affine rows), 3 zone min, 4 zone max,
+// 5-7 world -> drawn (affine rows). Shader Globals: bend_zones (sampler2D), bend_zone_count (int).
+global uniform sampler2D bend_zones : filter_nearest;
+global uniform int bend_zone_count;
+
+vec3 _bz_apply(int z, int t, vec3 p) {
+	vec4 r0 = texelFetch(bend_zones, ivec2(t, z), 0);
+	vec4 r1 = texelFetch(bend_zones, ivec2(t + 1, z), 0);
+	vec4 r2 = texelFetch(bend_zones, ivec2(t + 2, z), 0);
+	return vec3(dot(r0.xyz, p) + r0.w, dot(r1.xyz, p) + r1.w, dot(r2.xyz, p) + r2.w);
+}
+
+// p (near the view, flat world) inside a platform's zone: q = where the platform draws it,
+// up = the platform's up there. False: not on any platform.
+bool platform_bend(vec3 p, out vec3 q, out vec3 up) {
+	for (int z = 0; z < bend_zone_count; z++) {
+		vec3 l = _bz_apply(z, 0, p);
+		vec3 lo = texelFetch(bend_zones, ivec2(3, z), 0).xyz;
+		vec3 hi = texelFetch(bend_zones, ivec2(4, z), 0).xyz;
+		if (all(greaterThanEqual(l, lo)) && all(lessThanEqual(l, hi))) {
+			q = _bz_apply(z, 5, p);
+			up = normalize(vec3(texelFetch(bend_zones, ivec2(5, z), 0).y,
+					texelFetch(bend_zones, ivec2(6, z), 0).y,
+					texelFetch(bend_zones, ivec2(7, z), 0).y));
+			return true;
+		}
+	}
+	q = p;
+	up = vec3(0.0, 1.0, 0.0);
+	return false;
+}
+
 // Wind (wind_strength = 0 for species that shouldn't sway, e.g. animals)
 uniform float wind_strength = 0.0;              // tip displacement relative to height (grass: ~0.3)
 uniform vec2  wind_direction = vec2(1.0, 0.3);  // world x, z
@@ -187,6 +221,8 @@ vec3 nearest_image(vec3 p, vec3 ref) {
 // the ground (y = 0) at wrap_center. Heights above the ground stay heights.
 // `up` returns the planet's local up (its surface normal) at that point.
 vec3 curve(vec3 p, out vec3 up) {
+	vec3 on_platform;
+	if (platform_bend(p, on_platform, up)) return on_platform;   // glued to a platform
 	up = vec3(0.0, 1.0, 0.0);
 	if (planet_radius <= 0.0) return p;
 	vec2 d = p.xz - wrap_center.xz;

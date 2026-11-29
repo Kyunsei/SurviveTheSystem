@@ -68,7 +68,7 @@ extends Node
 @export var debug_refusals := true
 
 @export_group("Lobby panel")
-@export var show_lobby := true
+@export var show_lobby := false
 @export var default_address := "127.0.0.1"
 @export var lobby_toggle_key := KEY_F2
 
@@ -103,6 +103,10 @@ var _last_corr := -1                          # client: last correction counter 
 var _refusal_print := 0.0                     # host: next time a refusal may be printed
 var _snap_flags := 0                          # host: flags / corrections of the snapshot being built
 var _snap_corr := 0
+var _snap_energy := -1.0                      # host: energy of the agent the snapshot is for
+var _snap_eat := 255                          # host: its eat progress 0..254 (255 = not eating)
+var _snap_charge := 255                       # host: its throw charge 0..254 (255 = none)
+var _linked: Array = []                       # client: carry links set from the last snapshot
 var _hist_seq := PackedInt32Array()           # input seq -> predicted position after it
 var _hist_pos := PackedVector3Array()
 const HISTORY := 256
@@ -512,7 +516,14 @@ func _refresh_ui() -> void:
 #     u32 host index, u16 x, u16 z, u16 y (quantized over the world size),
 #     u8 size x10, u8 life stage, u8 state (active state | alive << 3), u16 color 4:4:4
 const AGENT_BYTES := 15
-const HEADER_BYTES := 20
+##   f32 energy of your own agent (-1: none), for your energy bar
+##   u8 its eat progress, u8 its throw charge (0..254, 255 = not held), u16 0
+## After the species blocks:
+##   u16 carry links, each: u8 item species, u32 item index, u8 carrier species, u32 carrier
+##       index (who carries what: held models, held items following their carrier)
+##   u16 noisy agents, each: u8 species, u32 index (objects making their noise now:
+##       e.g. a vacuum that is on; only species with is_noisy())
+const HEADER_BYTES := 28
 
 
 func _now() -> float:
@@ -544,8 +555,16 @@ func _host_send_snapshots() -> void:
 		var ack := 0
 		var flags := 2 if client_authority else 0
 		var corr := 0
+		_snap_energy = -1.0
+		_snap_eat = 255
+		_snap_charge = 255
 		if slot >= 0 and slot < pilots.pilots.size() and pilots.pilots[slot] != null:
 			var pl: Pilot = pilots.pilots[slot]
+			_snap_energy = pl.species.current_energy_array[pl.index]   # its energy bar
+			if pl.eating:
+				_snap_eat = roundi(clampf(pl.eat_progress, 0.0, 1.0) * 254.0)   # its eat circle
+			if pl.charging:
+				_snap_charge = roundi(clampf(pl.charge, 0.0, 1.0) * 254.0)      # its throw bar
 			center = pl.position()
 			ack = pl.input.seq
 			if pl.net_allow:
@@ -633,6 +652,10 @@ func _pack(lists: Array, total: int, ack := 0) -> PackedByteArray:
 	raw.encode_u8(16, _snap_flags)
 	raw.encode_u8(17, 0)
 	raw.encode_u16(18, _snap_corr & 0xFFFF)
+	raw.encode_float(20, _snap_energy)
+	raw.encode_u8(24, _snap_eat)
+	raw.encode_u8(25, _snap_charge)
+	raw.encode_u16(26, 0)
 	var ws := WorldWrap.size
 	var q := Vector3(65535.0 / maxf(ws.x, 0.001), 65535.0 / maxf(ws.y, 0.001),
 			65535.0 / maxf(ws.z, 0.001))
@@ -656,6 +679,8 @@ func _pack(lists: Array, total: int, ack := 0) -> PackedByteArray:
 			raw.encode_u8(o + 12, (sp.active_alife_array[i] & 7) | (int(sp.alive_array[i] != 0) << 3))
 			raw.encode_u16(o + 13, sp.color_packed[i] & 0xFFFF)
 			o += AGENT_BYTES
+	raw.append_array(_pack_links())
+	raw.append_array(_pack_noisy(lists))
 	var out := PackedByteArray()
 	out.resize(4)
 	out.encode_u32(0, raw.size())
@@ -764,10 +789,138 @@ func client_snapshot(bytes: PackedByteArray) -> void:
 					sp.Remove_Life(e["l"])
 				map.erase(hi)
 
+	_read_links(raw, o)
 	_follow_own()
+	_own_energy(raw.decode_float(20))
+	if controller != null:
+		var eat := raw.decode_u8(24)
+		var charge := raw.decode_u8(25)
+		controller.remote_eat = -1.0 if eat == 255 else eat / 254.0
+		controller.remote_charge = -1.0 if charge == 255 else charge / 254.0
 	_client_authority_state(raw.decode_u8(16), raw.decode_u16(18))
 	if not _authority_on:
 		_reconcile(raw.decode_u32(12))        # host moves us: prediction + correction
+
+
+# --- Extra state in the snapshots: energy, carry links, noisy objects -----------------------
+
+## Host: every carry link (few: only agents carrying something).
+func _pack_links() -> PackedByteArray:
+	var am := alifemanager
+	var b := PackedByteArray()
+	b.resize(2)
+	var n := 0
+	for c in am.carriers:
+		var cr := am.split_cid(c)
+		var item_id: int = cr[0].holding[cr[1]]
+		if item_id == -1:
+			continue
+		var it := am.split_cid(item_id)
+		var o := b.size()
+		b.resize(o + 10)
+		b.encode_u8(o, it[0].species_id)
+		b.encode_u32(o + 1, it[1])
+		b.encode_u8(o + 5, cr[0].species_id)
+		b.encode_u32(o + 6, cr[1])
+		n += 1
+	b.encode_u16(0, n)
+	return b
+
+
+## Host: the agents of this snapshot making their noise (species with is_noisy() only).
+func _pack_noisy(lists: Array) -> PackedByteArray:
+	var b := PackedByteArray()
+	b.resize(2)
+	var n := 0
+	for s in lists.size():
+		var sp = alifemanager.species_array[s]
+		if not sp.has_method("is_noisy") or not ("noise" in sp) or sp.noise == null:
+			continue
+		for i in lists[s]:
+			if sp.is_noisy(i):
+				var o := b.size()
+				b.resize(o + 5)
+				b.encode_u8(o, s)
+				b.encode_u32(o + 1, i)
+				n += 1
+	b.encode_u16(0, n)
+	return b
+
+
+## Client: carry links and noisy flags, after the species blocks (o = where they start).
+func _read_links(raw: PackedByteArray, o: int) -> void:
+	var am := alifemanager
+	# Previous links off: the snapshot says again who carries what
+	for l in _linked:
+		if l[1] < l[0].held_by.size():
+			l[0].held_by[l[1]] = -1
+		if l[3] < l[2].holding.size():
+			l[2].holding[l[3]] = -1
+	_linked.clear()
+	am.carriers.clear()
+	if raw.size() < o + 2:
+		return
+	var n := raw.decode_u16(o)
+	o += 2
+	for k in n:
+		if raw.size() < o + 10:
+			return
+		var isp := raw.decode_u8(o)
+		var ii := raw.decode_u32(o + 1)
+		var csp := raw.decode_u8(o + 5)
+		var ci := raw.decode_u32(o + 6)
+		o += 10
+		if isp >= _maps.size() or csp >= _maps.size():
+			continue
+		var ie = _maps[isp].get(ii)
+		var ce = _maps[csp].get(ci)
+		if ie == null or ce == null:
+			continue                              # one of them is outside our area
+		var item_sp = am.species_array[isp]
+		var carrier_sp = am.species_array[csp]
+		var il: int = ie["l"]
+		var cl: int = ce["l"]
+		if il >= item_sp.held_by.size() or cl >= carrier_sp.holding.size():
+			continue                              # arrays grow at the next update: next snapshot
+		item_sp.held_by[il] = am.cid(carrier_sp, cl)
+		carrier_sp.holding[cl] = am.cid(item_sp, il)
+		am.carriers.append(am.cid(carrier_sp, cl))
+		_linked.append([item_sp, il, carrier_sp, cl])
+
+	# Noisy objects: SoundManager reads sp.get_meta("net_noisy") on a client
+	for sp in am.species_array:
+		sp.set_meta("net_noisy", {})
+	if raw.size() < o + 2:
+		return
+	n = raw.decode_u16(o)
+	o += 2
+	for k in n:
+		if raw.size() < o + 5:
+			return
+		var s := raw.decode_u8(o)
+		var hi := raw.decode_u32(o + 1)
+		o += 5
+		if s >= _maps.size():
+			continue
+		var e = _maps[s].get(hi)
+		if e != null:
+			(am.species_array[s].get_meta("net_noisy") as Dictionary)[e["l"]] = true
+
+
+## Client: local index of the mirror of host agent `hi` of species `s`, -1 if not here.
+func local_index(s: int, hi: int) -> int:
+	if s < 0 or s >= _maps.size():
+		return -1
+	var e = _maps[s].get(hi)
+	return e["l"] if e != null else -1
+
+
+## Client: our agent's energy (the energy bar reads the mirror's).
+func _own_energy(energy: float) -> void:
+	var e = _own_entry()
+	if e == null or energy < 0.0:
+		return
+	alifemanager.species_array[_own_species].current_energy_array[e["l"]] = energy
 
 
 ## A local agent to mirror a host agent. Returns its local index, -1 if the world is full.

@@ -208,7 +208,6 @@ alifemanager = NodePath("../AlifeManager")
 sim_manager = NodePath("..")
 controller = NodePath("../PlayerController")
 spawn_point = NodePath("../SPAWNERS/playerspot")
-show_lobby = false
 metadata/_custom_type_script = "uid://cl7etd8s32kjr"
 
 [node name="settings" type="CanvasLayer" parent="." unique_id=112622130]

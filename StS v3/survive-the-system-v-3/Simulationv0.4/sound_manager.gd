@@ -261,8 +261,10 @@ func _net_sound(event: String, names: PackedStringArray, pos: Vector3, volume_db
 	for n in names:
 		species.append(am.codex.species.get(n) if am != null and n != "" else null)
 	if owner == multiplayer.get_unique_id():
-		if event != "step":
-			play_2d(event, species, volume_db)
+		# Ours: steps are made here; jump / land too while we predict our movement
+		if event == "step" or (event in ["jump", "land"] and _prediction() != null):
+			return
+		play_2d(event, species, volume_db)
 	else:
 		_play_here(event, species, pos, volume_db, prio)
 
@@ -289,7 +291,10 @@ func _update_pilot_movement() -> void:
 			_walk.erase(k)
 
 
-## Network client: no pilot here, only our agent's mirror: footsteps (jumps come from the host).
+## Network client: no pilot here, only our agent's mirror. Its movement prediction
+## (NetSession) simulates jumps and falls like the host: in the air no steps, and our own
+## jump / land sounds are made here at once (the host's copies of them are skipped).
+## Without prediction: in the air when it moves up or down fast; no jump / land sounds.
 func _update_client_steps() -> void:
 	var c := _controller
 	if not _online() or multiplayer.is_server() or c == null or not is_instance_valid(c) \
@@ -300,7 +305,28 @@ func _update_client_steps() -> void:
 	var i: int = c.controlled_index
 	if _own.get("sp") != sp or _own.get("i") != i:
 		_own = _fresh(sp, i)
-	_track(_own, 0.0, true, false, false)
+	var pred = _prediction()
+	if pred != null:
+		_track(_own, pred.vy, pred.air_time <= 0.0, true, false)
+		return
+	# No prediction: guess "in the air" from how fast the drawn agent goes up / down
+	var y: float = sp.alifemanager.visual_position(sp, i).y
+	var t := Time.get_ticks_msec() / 1000.0
+	var vy := 0.0
+	if _own.has("y") and t > _own["t"]:
+		vy = (y - _own["y"]) / (t - _own["t"])
+	_own["y"] = y
+	_own["t"] = t
+	_track(_own, vy, absf(vy) < 1.5, false, false)
+
+
+## Client: our agent's predicted pilot (NetSession), or null when it doesn't predict.
+func _prediction():
+	var net := get_node_or_null("/root/Network")
+	var sess = net.session if net != null and "session" in net else null
+	if sess == null or not ("_pred" in sess) or not sess._pred_on:
+		return null
+	return sess._pred
 
 
 func _fresh(sp, i: int) -> Dictionary:
@@ -505,7 +531,7 @@ func _choose_noisy(am: AlifeManager, center: Vector3) -> void:
 							continue
 						var sp = am.species_array[s]
 						var j: int = am.cell_items[k] - offs[s]
-						if sp.has_method("is_noisy") and not sp.is_noisy(j):
+						if not _is_noisy(sp, j):
 							continue
 						found.append([dd, sp, j])
 	found.sort_custom(func(a, b): return a[0] < b[0])
@@ -535,6 +561,16 @@ func _choose_noisy(am: AlifeManager, center: Vector3) -> void:
 		_noise[k].volume_db = sp.noise_volume_db if "noise_volume_db" in sp else 0.0
 		_noise[k].pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter)   # not all identical
 		_noise[k].play(randf() * maxf(sp.noise.get_length() - 0.05, 0.0))        # not in sync
+
+
+## Is object j of sp making its noise? A network client doesn't have the object's state
+## (e.g. the vacuum's is_on): the host's snapshot says which ones are (NetSession).
+func _is_noisy(sp, j: int) -> bool:
+	if not sp.has_method("is_noisy"):
+		return true                              # always noisy
+	if _online() and not multiplayer.is_server():
+		return sp.has_meta("net_noisy") and (sp.get_meta("net_noisy") as Dictionary).has(j)
+	return sp.is_noisy(j)
 
 
 func _stop_noise() -> void:

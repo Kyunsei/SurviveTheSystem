@@ -321,3 +321,11 @@ planet_radius={
 "type": "float",
 "value": 0.0
 }
+bend_zones={
+"type": "sampler2D",
+"value": ""
+}
+bend_zone_count={
+"type": "int",
+"value": 0
+}

@@ -54,7 +54,7 @@ size = Vector3(20, 2, 20)
 size = Vector3(20, 1, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_eg1w5"]
-size = Vector3(5, 5, 0.5)
+size = Vector3(9.7771, 5, 0.5)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_e5241"]
 albedo_color = Color(0, 0, 0, 1)
@@ -120,7 +120,7 @@ mesh = SubResource("BoxMesh_6ug0y")
 [node name="KeyHintLabel" type="Label3D" parent="parkourpart/MeshInstance3D2" unique_id=1123717180]
 transform = Transform3D(-0.01645078, 0, 0.9998647, 0, 1, 0, -0.9998647, 0, -0.01645078, 5.112419, 1.2396612, 0)
 text = "placeholder"
-font_size = 48
+font_size = 64
 script = ExtResource("6_2s78a")
 template = "Press {jump} to JUMP
 Press {sprint} to RUN
@@ -163,19 +163,20 @@ transform = Transform3D(-1, 0, 8.742278e-08, 0, 1, 0, -8.742278e-08, 0, -1, 80.8
 mesh = SubResource("BoxMesh_g08lk")
 
 [node name="MeshInstance3D6" type="MeshInstance3D" parent="foodpart" unique_id=1248171870 groups=["navmesh_source"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 74.55909, 31.93784, 71.89786)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 73.74134, 31.93784, 71.89786)
 mesh = SubResource("BoxMesh_eg1w5")
 
 [node name="KeyHintLabel" type="Label3D" parent="foodpart/MeshInstance3D6" unique_id=356141264]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 1.342495, -0.3882122)
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0.6939926, -0.3882141)
 text = "placeholder"
+font_size = 64
 script = ExtResource("6_2s78a")
 template = "Press {pick_up} to PICKUP,
 Press {eat} to EAT what you are holding
 Press {Drop} to DROP it
 Press {throw} to throw it
 
-You can bring the sample to the collector with {use}
+You can bring the sample to the collector with {Action}
 "
 metadata/_custom_type_script = "uid://bv00h7u1xtx16"
 
@@ -188,10 +189,11 @@ follow_view = false
 follow_tilt = false
 
 [node name="KeyHintLabel" type="Label3D" parent="Fabricatorpart/Computer_Settings" unique_id=412756841]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.9321861, 2.6303234, 2.6437006)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.335144, 2.6303234, 2.6436996)
 modulate = Color(0, 0, 0, 1)
 outline_modulate = Color(0.86898494, 0.8689849, 0.8689849, 1)
 text = "placeholder"
+font_size = 64
 horizontal_alignment = 0
 script = ExtResource("6_2s78a")
 template = "{up}.{left},{down} ,{right} : Move

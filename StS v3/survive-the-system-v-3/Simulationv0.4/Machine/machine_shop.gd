@@ -47,6 +47,9 @@ var _player: PlayerController = null          # found in the scene: frees / rest
 var _pad := false                             # last input came from a controller: buttons take focus
 var _dragging := false
 var _moved := false                           # dragged by the player: it stays where it was put
+# Network
+var _remote_menu := false                     # client: our menu, opened by the host
+var _remote_customers := {}                   # host: peer -> [species, index] it opened the menu with
 
 
 func _ready() -> void:
@@ -75,7 +78,12 @@ func interact(agent_species, agent_index: int, held_species, held_index: int) ->
 		_add_credits(b * credits_per_biomass, "%s (%.1f biomass)" % [held_species.species_name, b])
 		return true
 
-	# Empty hands: open / close the menu
+	# Empty hands: open the menu ON THE SCREEN OF WHOEVER PRESSED (a client: through the network)
+	var peer := _peer_of(agent_species, agent_index)
+	if peer != multiplayer.get_unique_id():
+		_remote_customers[peer] = [agent_species, agent_index]
+		_remote_open.rpc_id(peer, credits)
+		return false
 	if _menu.visible:
 		close_menu()
 	else:
@@ -109,8 +117,17 @@ func _process(delta: float) -> void:
 		_place_panel()
 		# Walked away, died, or released the agent: close
 		# (pilot_id, not player_index: player_index is only set for old species without pilots)
-		var gone: bool = _customer_sp == null or _customer_sp.active_alife_array[_customer_i] == 0 \
-				or _customer_sp.pilot_id[_customer_i] < 0
+		var gone: bool
+		if _remote_menu:
+			# Client: our agent is the mirror the camera follows (its index may change)
+			var pc := _find_player()
+			gone = pc == null or not pc.is_controlling()
+			if not gone:
+				_customer_sp = pc.controlled_species
+				_customer_i = pc.controlled_index
+		else:
+			gone = _customer_sp == null or _customer_sp.active_alife_array[_customer_i] == 0 \
+					or _customer_sp.pilot_id[_customer_i] < 0
 		if not gone:
 			var p: Vector3 = _customer_sp.position_array[_customer_i]
 			gone = WorldWrap.nearest_image(global_position, p).distance_to(p) \
@@ -128,24 +145,48 @@ func _add_credits(amount: float, what: String) -> void:
 	print("SHOP: +%.1f credits for %s  ->  %d credits" % [amount, what, roundi(credits)])
 	credits_changed.emit(credits)
 	_update_label()
+	_share_credits()
 
 
-## Buys one `sname` for the customer. Returns true if it worked.
+## Menu button: buys one `sname` for the customer. A client asks the host (which owns the
+## world and the bank) and gets the answer in _buy_result. Returns true if it worked / was asked.
 func buy(sname: String) -> bool:
 	if not catalog.has(sname) or _customer_sp == null:
+		return false
+	if _remote_menu:
+		_buy_request.rpc_id(1, sname)
+		return true
+	if not _buy_for(_customer_sp, _customer_i, sname):
+		return false
+	_after_buy(sname)
+	return true
+
+
+## The menu after a purchase (here, or the host's answer on a client).
+func _after_buy(sname: String) -> void:
+	bought.emit(sname, catalog.get(sname, 0))     # e.g. the "buy" sound, on the buyer's machine
+	if spawn_in_hands:
+		close_menu()                              # hands full now: nothing more to buy
+	elif _pad:
+		_keep_focus.call_deferred()               # controller: stay on a button you can use
+
+
+## The purchase itself (solo / host): credits, the new item. Returns true if it worked.
+func _buy_for(sp, i: int, sname: String) -> bool:
+	if not catalog.has(sname):
 		return false
 	var price: int = catalog[sname]
 	if credits < price:
 		print("SHOP: not enough credits for %s (%d / %d)" % [sname, roundi(credits), price])
 		return false
-	var am: AlifeManager = _customer_sp.alifemanager
+	var am: AlifeManager = sp.alifemanager
 	var isp = am.codex.species.get(sname)
 	if isp == null:
 		push_warning("Shop: no species named %s" % sname)
 		return false
 
-	# New item in front of the customer (Build_New_Life doesn't return the index: next free slot)
-	var at := _spawn_spot(isp)
+	# New item in front of the shop (Build_New_Life doesn't return the index: next free slot)
+	var at := _spawn_spot(isp, am)
 	var j: int = isp.free_indices[isp.free_indices.size() - 1] if isp.free_indices.size() > 0 \
 			else isp.entity_count
 	var before: int = isp.active_entity_count
@@ -156,16 +197,84 @@ func buy(sname: String) -> bool:
 
 	credits -= price
 	credits_changed.emit(credits)
-	bought.emit(sname, price)
 	if spawn_in_hands:
-		am.pick_up(_customer_sp, _customer_i, isp, j)   # straight into the hands (if they're free)
+		am.pick_up(sp, i, isp, j)                 # straight into the hands (if they're free)
 	print("SHOP: bought %s for %d  ->  %d credits left" % [sname, price, roundi(credits)])
 	_update_label()
-	if spawn_in_hands:
-		close_menu()                              # hands full now: nothing more to buy
-	elif _pad:
-		_keep_focus.call_deferred()               # controller: stay on a button you can use
+	_share_credits()
 	return true
+
+
+# --- Network: the host owns the world and the bank ------------------------------------
+
+func _online() -> bool:
+	return multiplayer.has_multiplayer_peer() \
+			and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer)
+
+
+## Who plays agent i of sp (1 = solo / host).
+func _peer_of(sp, i: int) -> int:
+	if "pilot_id" in sp and i < sp.pilot_id.size() and sp.pilot_id[i] >= 0:
+		var pl = sp.get_pilot(i)
+		if pl != null:
+			return pl.peer_id
+	return multiplayer.get_unique_id()
+
+
+## Host: the bank to every client (it's shared by every shop and every player).
+func _share_credits() -> void:
+	if _online() and multiplayer.is_server() and not multiplayer.get_peers().is_empty():
+		_sync_credits.rpc(credits)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _sync_credits(c: float) -> void:
+	credits = c
+	credits_changed.emit(credits)
+	_update_label()
+
+
+## Client: the host says "your agent pressed Action at this shop": open the menu here.
+@rpc("authority", "call_remote", "reliable")
+func _remote_open(c: float) -> void:
+	credits = c
+	var p := _find_player()
+	if p == null or not p.is_controlling():
+		return
+	if _menu.visible:
+		close_menu()                              # pressed again: close, like solo
+		return
+	_remote_menu = true
+	open_menu(p.controlled_species, p.controlled_index)
+
+
+## Host: a client's menu button. Bought for the agent that opened that menu, if it's still
+## there and near the shop.
+@rpc("any_peer", "call_remote", "reliable")
+func _buy_request(sname: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var peer := multiplayer.get_remote_sender_id()
+	var c = _remote_customers.get(peer)
+	var ok := false
+	if c != null and _still_here(c[0], c[1], peer):
+		ok = _buy_for(c[0], c[1], sname)
+	_buy_result.rpc_id(peer, sname, ok)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _buy_result(sname: String, ok: bool) -> void:
+	if ok and _menu.visible:
+		_after_buy(sname)
+
+
+## Host: the customer of a client's menu is still alive, still played by it, still near.
+func _still_here(sp, i: int, peer: int) -> bool:
+	if i >= sp.entity_count or sp.active_alife_array[i] == 0 or _peer_of(sp, i) != peer:
+		return false
+	var p: Vector3 = sp.position_array[i]
+	return WorldWrap.nearest_image(global_position, p).distance_to(p) \
+			<= interact_range + close_distance_margin + 1.0
 
 
 # --- Menu (built by script) --------------------------------------------------------------
@@ -281,6 +390,7 @@ func close_menu() -> void:
 	if f != null and _panel.is_ancestor_of(f):
 		f.release_focus()
 	_menu.visible = false
+	_remote_menu = false
 	_customer_sp = null
 	_customer_i = -1
 	if was_open:
@@ -380,8 +490,7 @@ func _rebuild_list() -> void:
 
 
 ## In front of the shop (or at spawn_point), on the floor there.
-func _spawn_spot(isp) -> Vector3:
-	var am: AlifeManager = _customer_sp.alifemanager
+func _spawn_spot(isp, am: AlifeManager) -> Vector3:
 	var at: Vector3
 	if spawn_point != null:
 		at = _real_position(spawn_point)

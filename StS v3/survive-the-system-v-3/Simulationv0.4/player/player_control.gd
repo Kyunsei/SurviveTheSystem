@@ -96,15 +96,16 @@ var controlled_species:
 var controlled_index: int:
 	get:
 		return pilot.index if pilot != null else remote_index
+# (network client: no pilot here, the host sends our targets: _net_targets)
 var target_species:
 	get:
-		return pilot.target_species if pilot != null else null
+		return pilot.target_species if pilot != null else _r_target_species
 var target_index: int:
 	get:
-		return pilot.target_index if pilot != null else -1
+		return pilot.target_index if pilot != null else _r_target_index
 var target_machine:
 	get:
-		return pilot.target_machine if pilot != null else null
+		return pilot.target_machine if pilot != null else _r_machine
 var held_species:
 	get:
 		return _held()[0]
@@ -121,12 +122,28 @@ var remote_actions := PlayerInput.ALL        # control_actions of the agent we p
 ## the camera. null until it appears in a snapshot.
 var remote_species = null
 var remote_index := -1
+## Network client: our eat circle / throw charge, from the host's snapshots (-1 = none).
+var remote_eat := -1.0
+var remote_charge := -1.0
+var _eat_smooth := 0.0                       # client: the circle eases between snapshots
 var _seq := 0
 var _highlighted_machine = null
 var _eat_circle := Control.new()
 var _hitbox := MeshInstance3D.new()
 var _hitbox_time := 0.0
 var _hitbox_seen := 0                        # pilot.attack_serial already shown
+var _atk_origin := Vector3.ZERO              # the attack box shown now
+var _atk_basis := Basis()
+
+# Network client: our targets, sent by the host (host species id / index / machine path)
+var _r_sid := -1
+var _r_hi := -1
+var _r_mpath := ""
+var _r_target_species = null                 # resolved to our mirror every frame
+var _r_target_index := -1
+var _r_machine = null
+# Host: the targets last sent to each client (peer -> "sid:index:path")
+var _sent_targets := {}
 
 var _layer := CanvasLayer.new()
 var _bar_bg := ColorRect.new()
@@ -199,6 +216,8 @@ func _on_item_landed(isp, j: int, pos: Vector3) -> void:
 func _on_attacked(pl: Pilot, hits: Array) -> void:
 	if pl == pilot:
 		agent_attacked.emit(pl.species, pl.index, hits)
+	elif _net_host() and pl.peer_id != _local_peer() and Network.players.has(pl.peer_id):
+		_net_attack.rpc_id(pl.peer_id, pl.attack_origin, pl.attack_basis)   # its debug box
 
 
 func _on_dashed(pl: Pilot) -> void:
@@ -293,7 +312,7 @@ func _typing() -> bool:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _dialogue_open() or _typing() or not has_control():
-		return                                   # talking / typing / nothing controlled: no actions
+		return                                   # talking (the DialogueBox has the keys) / typing
 
 	# Views: one at a time
 	if _act_pressed(event, "view_north", [KEY_1, KEY_KP_1]):
@@ -328,9 +347,10 @@ func _build_input() -> PlayerInput:
 	var inp := PlayerInput.new()
 	_seq += 1
 	inp.seq = _seq
-	if _dialogue_open() or _typing() or not has_control():
+	if _typing() or not has_control():
 		_pressed = 0
-		return inp                               # talking / typing: stand still, no actions
+		return inp                               # typing: stand still, no actions
+	var talking := _dialogue_open()              # talking: you can walk (away: it closes)
 
 	# Movement: x = right, y = forward. Analog on a stick, deadzone from the Input Map.
 	var stick := Input.get_vector("left", "right", "down", "up")
@@ -346,6 +366,9 @@ func _build_input() -> PlayerInput:
 		inp.aim = Vector2(fwd.x, fwd.z)              # attacks / throws go where you look
 	dir = dir.limit_length(1.0)                      # half-pushed stick = half speed
 	inp.move = Vector2(dir.x, dir.z)
+	if talking:
+		_pressed = 0
+		return inp                               # walking only: no actions while talking
 
 	for b in PlayerInput.ACTIONS:
 		var action: String = PlayerInput.ACTIONS[b]
@@ -359,6 +382,8 @@ func _build_input() -> PlayerInput:
 # --- Per frame -------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	_send_remote_targets()                       # host: clients' outline / ring / prompt
+	_resolve_remote_targets()                    # client: those targets on our mirrors
 	_update_planet()
 	_update_hitbox(delta)
 	_update_hints()
@@ -691,17 +716,79 @@ func _build_hitbox() -> void:
 func _update_hitbox(delta: float) -> void:
 	if pilot != null and pilot.attack_serial != _hitbox_seen:
 		_hitbox_seen = pilot.attack_serial           # a new attack: show its box
-		_hitbox_time = hitbox_show_time
-	if _hitbox_time <= 0.0 or not show_hitbox or pilot == null:
+		_show_attack(pilot.attack_origin, pilot.attack_basis)
+	if _hitbox_time <= 0.0 or not show_hitbox or not is_controlling():
 		_hitbox.visible = false
 		_hitbox_time = 0.0
 		return
 	_hitbox_time -= delta
 	# Drawn where the attack happened, at its copy near the view, on the planet
 	var center := camera.get_wrap_center()
-	var p := WorldWrap.curve(WorldWrap.nearest_image(pilot.attack_origin, center), center)
-	_hitbox.global_transform = Transform3D(pilot.attack_basis, p)
+	var p := WorldWrap.curve(WorldWrap.nearest_image(_atk_origin, center), center)
+	_hitbox.global_transform = Transform3D(_atk_basis, p)
 	_hitbox.visible = true
+
+
+func _show_attack(origin: Vector3, b: Basis) -> void:
+	_atk_origin = origin
+	_atk_basis = b
+	_hitbox_time = hitbox_show_time
+
+
+## Network client: our attack's box, from the host (attacks are done there).
+@rpc("authority", "call_remote", "unreliable")
+func _net_attack(origin: Vector3, b: Basis) -> void:
+	_show_attack(origin, b)
+
+
+# --- Network: targets (outline, machine ring, talk prompt) on the clients -------------
+
+func _net_host() -> bool:
+	return multiplayer.has_multiplayer_peer() \
+			and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer) \
+			and multiplayer.is_server() and not multiplayer.get_peers().is_empty()
+
+
+## Host: each client's targets (computed here by the PilotSystem), sent when they change.
+func _send_remote_targets() -> void:
+	if pilots == null or not _net_host():
+		_sent_targets.clear()
+		return
+	for pl in pilots.pilots:
+		if pl == null or pl.peer_id == _local_peer() or not Network.players.has(pl.peer_id):
+			continue
+		var sid: int = pl.target_species.species_id if pl.target_species != null else -1
+		var mpath := str(pl.target_machine.get_path()) if is_instance_valid(pl.target_machine) else ""
+		var key := "%d:%d:%s" % [sid, pl.target_index, mpath]
+		if _sent_targets.get(pl.peer_id, "") != key:
+			_sent_targets[pl.peer_id] = key
+			_net_targets.rpc_id(pl.peer_id, sid, pl.target_index, mpath)
+
+
+## Client: our targets, from the host (host species id / index, machine node path).
+@rpc("authority", "call_remote", "reliable")
+func _net_targets(sid: int, hi: int, mpath: String) -> void:
+	_r_sid = sid
+	_r_hi = hi
+	_r_mpath = mpath
+
+
+## Client, every frame: the host's target -> our mirror of it (its local index may change).
+func _resolve_remote_targets() -> void:
+	if pilot != null or not is_net_client():
+		_r_target_species = null
+		_r_target_index = -1
+		_r_machine = null
+		return
+	_r_target_species = null
+	_r_target_index = -1
+	var sess = Network.session
+	if _r_sid >= 0 and sess != null and _r_sid < alifemanager.species_array.size():
+		var l: int = sess.local_index(_r_sid, _r_hi)
+		if l >= 0:
+			_r_target_species = alifemanager.species_array[_r_sid]
+			_r_target_index = l
+	_r_machine = get_node_or_null(_r_mpath) if _r_mpath != "" else null
 
 
 # --- Machine highlight -------------------------------------------------------------
@@ -820,14 +907,35 @@ func _build_eat_circle() -> void:
 
 
 func _update_eat_circle() -> void:
-	if pilot == null or not pilot.eating or not _bar_bg.visible:
+	var e := _eat_value()
+	if e < 0.0 or not _bar_bg.visible:
+		_eat_smooth = 0.0
 		_eat_circle.visible = false
 		return
+	if pilot != null:
+		_eat_smooth = e
+	else:
+		# Client: the host's value arrives ~15 times a second: ease toward it (no steps)
+		_eat_smooth = lerpf(_eat_smooth, e, clampf(get_process_delta_time() * 12.0, 0.0, 1.0))
 	# Centered above the energy bar
 	var above_bar := _bar_bg.position + Vector2(_bar_bg.size.x * 0.5, -eat_circle_radius - 6.0)
 	_eat_circle.position = above_bar - _eat_circle.size * 0.5
 	_eat_circle.visible = true
 	_eat_circle.queue_redraw()
+
+
+## Eat progress 0..1 while eat is held, else -1: our pilot's, or the host's (network client).
+func _eat_value() -> float:
+	if pilot != null:
+		return pilot.eat_progress if pilot.eating else -1.0
+	return remote_eat if is_net_client() else -1.0
+
+
+## Throw charge 0..1 while throw is held, else -1 (same, for the throw bar).
+func _charge_value() -> float:
+	if pilot != null:
+		return pilot.charge if pilot.charging else -1.0
+	return remote_charge if is_net_client() else -1.0
 
 
 func _draw_eat_circle() -> void:
@@ -836,7 +944,7 @@ func _draw_eat_circle() -> void:
 	_eat_circle.draw_circle(c, r, Color(0, 0, 0, 0.55))           # background
 
 	# Pie filling clockwise from the top
-	var p := clampf(pilot.eat_progress if pilot != null else 0.0, 0.0, 1.0)
+	var p := clampf(_eat_smooth, 0.0, 1.0)
 	if p > 0.0:
 		var pts := PackedVector2Array([c])
 		var segments := maxi(2, ceili(32.0 * p))
@@ -845,7 +953,7 @@ func _draw_eat_circle() -> void:
 			pts.append(c + Vector2(cos(a), sin(a)) * r)
 		_eat_circle.draw_colored_polygon(pts, eat_circle_color)
 
-	_eat_circle.draw_arc(c, r, 0.0, TAU, 32, Color(1, 1, 1, 0.8), -1, true)   # outline
+	_eat_circle.draw_arc(c, r, 0.0, TAU, 32, Color(1, 1, 1, 0.8), 1.5, true)  # outline
 
 
 # --- Talk prompt (above the NPC you can talk to) -----------------------------------
@@ -865,9 +973,11 @@ func _update_talk_prompt() -> void:
 	var sp = target_species
 	var i := target_index
 	var cam := get_viewport().get_camera_3d()
-	if not show_talk_prompt or pilot == null or cam == null or _dialogue_open() \
-			or not (sp is ALIFE_NPC) or i < 0 or i >= sp.npc_data.size() \
-			or sp.npc_data[i] == null or _control_actions() & PlayerInput.ACTION == 0:
+	# (a client's mirror NPC has no NpcData: the host only targets NPCs you can talk to)
+	if not show_talk_prompt or not has_control() or cam == null or _dialogue_open() \
+			or not (sp is ALIFE_NPC) or i < 0 or i >= sp.entity_count \
+			or (pilot != null and (i >= sp.npc_data.size() or sp.npc_data[i] == null)) \
+			or _control_actions() & PlayerInput.ACTION == 0:
 		_talk_label.visible = false
 		return
 
@@ -1002,10 +1112,11 @@ func _update_status() -> void:
 			action = "feed it" if held_species != null \
 					else ("stop" if target_machine.running else "start")
 		lines.append("%s   ·   %s  %s" % [target_machine.status_text(), _key("Action"), action])
-	if pilot != null and pilot.charging:
-		var filled := roundi(pilot.charge * 10.0)
+	var charge := _charge_value()
+	if charge >= 0.0:
+		var filled := roundi(charge * 10.0)
 		lines.append("Throw  [%s%s]  %d%%" % ["■".repeat(filled), "□".repeat(10 - filled),
-				roundi(pilot.charge * 100.0)])
+				roundi(charge * 100.0)])
 	_status.text = "\n".join(lines)
 	_status.reset_size()                         # shrinks when lines go away
 	_status.visible = not lines.is_empty()
