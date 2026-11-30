@@ -141,7 +141,6 @@ max_energy = null
 consumption = null
 energy_per_biomass = null
 start_running = null
-interact_range = 5.0
 label_height = null
 net_sync_interval = null
 

@@ -7,16 +7,22 @@ extends ColorRect
 ## PlayerController), wherever the screen is put (inside a CanvasLayer or not). May be null.
 var player: Node = null
 
+## Scenes whose screen was already shown (static: kept across scene changes).
+static var _shown := {}
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS       # works even if the game is paused
 	player = _find_player()
 	add_to_group("blocks_player_input")           # keys don't move the player while it has focus
-	if is_multiplayer_authority():
+	var path := get_tree().current_scene.scene_file_path if get_tree().current_scene else ""
+	if is_multiplayer_authority() and not _shown.has(path):
+		_shown[path] = true
 		show()
 		_free_cursor()
 	else:
 		hide()
+
 
 
 func _process(_delta: float) -> void:

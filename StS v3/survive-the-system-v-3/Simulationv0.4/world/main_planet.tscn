@@ -69,21 +69,10 @@ agent_radius = 0.1
 [node name="NewSimulationManager" type="Node" unique_id=1440062817 node_paths=PackedStringArray("player_spawn", "world", "alifemanager", "render_manager", "playercontrol")]
 script = ExtResource("1_bw5t7")
 player_spawn = NodePath("ArtefactManager/new_ship/spanwplace")
-simulation_speed = null
 world = NodePath("World")
 alifemanager = NodePath("AlifeManager")
 render_manager = NodePath("RendererManager")
 playercontrol = NodePath("Control/PlayerControl")
-show_fps = null
-fps_font_size = null
-show_profile = null
-profile_toggle_key = null
-profile_font_size = null
-pipelined_tick = true
-max_tick_delta = null
-interpolate_agents = null
-dt = null
-max_frame_delta = null
 
 [node name="World" type="Node" parent="." unique_id=212681917 node_paths=PackedStringArray("controller", "renderer3D")]
 script = ExtResource("2_75l55")
@@ -110,6 +99,7 @@ radius = 120.0
 script = ExtResource("6_v40n0")
 world = NodePath("../World")
 sim_manager = NodePath("..")
+detect_tick_changes = false
 
 [node name="RendererManager" type="Node" parent="." unique_id=871390878 node_paths=PackedStringArray("alifemanager", "world", "sun")]
 script = ExtResource("7_uav8h")
@@ -212,7 +202,6 @@ exclude_species = PackedStringArray()
 grid_cell = 0.2
 baked_grid = ExtResource("19_bw5t7")
 grid_file = "res://navworld_grid_planet.res"
-show_debug = true
 metadata/_custom_type_script = "uid://cb1dy5r8oilmj"
 
 [node name="NavigationRegion3D" type="NavigationRegion3D" parent="Navigation" unique_id=758303253]

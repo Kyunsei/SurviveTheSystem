@@ -67,13 +67,15 @@ cell_height = 0.1
 agent_height = 1.0
 agent_radius = 0.0
 
-[node name="Node" type="Node" unique_id=705045066 node_paths=PackedStringArray("start_pos", "world", "alifemanager", "render_manager", "playercontrol")]
+[node name="Node" type="Node" unique_id=705045066 node_paths=PackedStringArray("start_pos", "return_pos", "world", "alifemanager", "render_manager", "playercontrol")]
 script = ExtResource("1_wtrsx")
 start_pos = NodePath("SPAWNERS/playerspot")
+return_pos = NodePath("SPAWNERS/returnspot")
 world = NodePath("WorldManager")
 alifemanager = NodePath("AlifeManager")
 render_manager = NodePath("AlifeRendererManager")
 playercontrol = NodePath("PlayerController")
+pipelined_tick = true
 max_tick_delta = 1.0
 
 [node name="WorldManager" type="Node" parent="." unique_id=1919047462 node_paths=PackedStringArray("controller")]
@@ -189,6 +191,9 @@ interval = 100
 [node name="MeshInstance3D" type="MeshInstance3D" parent="SPAWNERS/spawner2" unique_id=231187243]
 visible = false
 mesh = SubResource("CylinderMesh_6fiqk")
+
+[node name="returnspot" type="Node3D" parent="SPAWNERS" unique_id=2092513968]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 203.53917, 56.49721, 138.96208)
 
 [node name="Navigation" type="Node" parent="." unique_id=523610425]
 

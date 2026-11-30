@@ -17,6 +17,7 @@ var _loading: LoadingScreen = null
 
 
 func init():
+	print("init here?wWD")
 	world.init()
 	alifemanager.init()
 	running = true
@@ -26,8 +27,11 @@ func init():
 		add_child(_loading)
 		alifemanager.generation_progress.connect(_loading.set_progress)
 
-	# Client: no world of our own (the host sends it); wait for our agent
+	# Client: no world of our own (the host sends it); wait for our agent.
+	# Our simulation stays OFF: the mirrors of the host's agents are spawned / moved by
+	# NetSession every frame, which must never happen while a tick runs on them.
 	if Network.is_client():
+		running = false
 		DrawSimulation()
 		is_ready = true
 		simulation_ready.emit()
@@ -36,13 +40,18 @@ func init():
 			playercontrol.control_started.connect(func(_sp, _i): _done_loading(), CONNECT_ONE_SHOT)
 		return
 
-	# Host / solo: a world we already visited comes back, else a new one.
+	# Host / solo: a world we already visited comes back, else a new one (first load only).
 	# (Started before is_ready: generation waits for ticks, which need the simulation running.)
-	var path := get_tree().current_scene.scene_file_path
-	DrawSimulation()
+	var scene := get_tree().current_scene
+	var path := scene.scene_file_path
+	# Whatever way this scene closes (travel, reload, menu...): its world is kept for next time
+	scene.tree_exiting.connect(SceneMemory.save_scene.bind(scene), CONNECT_ONE_SHOT)
 	if SceneMemory.has_world(path):
+		# Restored BEFORE the renderer is set up: it sizes its buffers for every agent
 		alifemanager.restore_state(SceneMemory.worlds[path])
+		DrawSimulation()
 	else:
+		DrawSimulation()
 		alifemanager.init_default_species(world, alifemanager)   # runs over many frames
 	total_time = 0
 	is_ready = true

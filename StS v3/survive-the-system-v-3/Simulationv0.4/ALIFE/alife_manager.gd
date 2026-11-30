@@ -84,6 +84,7 @@ var mouse_target : Vector3
 
 
 func init():
+	halted = false
 	codex =ALIFE_CODEX.new()
 	total_time = 0
 	global_entity_count = 0
@@ -170,6 +171,8 @@ func when_free(c: Callable) -> void:
 
 ## Starts a tick on the worker threads and returns at once (pipelined mode).
 func begin_tick(delta: float, dt: float, sim_speed: float) -> void:
+	if halted:
+		return
 	if _grid_dirty:
 		build_grid(global_position_array, global_active)
 	_snapshot_walkers()
@@ -260,6 +263,8 @@ func _drain_free_queue() -> void:
 
 
 func run_simulation(delta:float, dt: float, sim_speed: float):
+	if halted:
+		return                                   # the scene is closing: no new tick
 	
 	var t0:= Time.get_ticks_usec()
 	# The grid is rebuilt at the end of update_alife (same ids as the offsets).
@@ -320,6 +325,9 @@ var _stage_t0 := 0
 
 
 func start_simulation(delta:float,dt: float, sim_speed: float):
+	if check_array_sizes:
+		for sp in species_array:
+			_check_tick_sizes(sp, "before the tick")
 	var m := get_viewport().get_mouse_position()
 	var mouse := Vector3(m.x, 0.0, m.y)
 
@@ -487,8 +495,35 @@ func _launch_chunks() -> void:
 func run_chunk(k: int) -> void:
 	var job = jobs[k]
 	var t0 := Time.get_ticks_usec()
+	if detect_tick_changes:
+		_report_lock.lock()
+		_job_species[OS.get_thread_caller_id()] = job[0].species_name   # whose tick runs here
+		_report_lock.unlock()
 	job[0].run_chunk_simulation(job[1], job[2],job[3], job[4], job[5],job[6])
+	if detect_tick_changes:
+		_report_lock.lock()
+		_job_species.erase(OS.get_thread_caller_id())
+		_report_lock.unlock()
 	_chunk_us[k] = Time.get_ticks_usec() - t0     # own slot: no two jobs write the same
+
+## Scene closing (or its world just saved): the running tick is finished on the worker
+## threads, and no new one starts. Nothing may touch the species arrays from a worker
+## thread once the scene goes away (or another scene re-inits them): that crashes.
+var halted := false
+
+func halt() -> void:
+	halted = true
+	wait_simulation()
+
+
+func _exit_tree() -> void:
+	halt()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		wait_simulation()
+
 
 ## Waits for the running tick, every stage left included.
 func wait_simulation() -> void:
@@ -504,6 +539,7 @@ func wait_simulation() -> void:
 
 #UPDATE AFTER
 func update_alife() -> void:
+	_print_tick_reports()
 	#TODO optmisation possible if agent write themself in global instead of recomputing each frame? to check
 	var species_count := species_array.size()
 	global_species_offset.resize(species_count + 1)
@@ -525,6 +561,8 @@ func update_alife() -> void:
 		var sp: ALIFE = species_array[si] #TODO CHANGE TYPE HERE
 		sp.Build_and_remove_pendings()
 		_ensure_carry_arrays(sp)                 # new lives: grow holding / held_by / facing
+		if check_array_sizes:
+			_check_tick_sizes(sp, "after its spawns / removes")
 
 		assert(sp.position_array.size() == sp.entity_count)
 		assert(sp.active_alife_array.size() == sp.entity_count)
@@ -657,6 +695,21 @@ func _new_area(used: Array) -> Vector3:
 	return best
 
 
+## Runs c when no tick is running (the species arrays are free), and waits for it.
+## Generation spawns through this: a pipelined tick runs on the worker threads across
+## frames, and spawning meanwhile grows arrays the threads are using (out of bounds).
+func _run_free(c: Callable) -> void:
+	if not tick_running():
+		c.call()
+		return
+	var done := [false]
+	when_free(func():
+		c.call()
+		done[0] = true)
+	while not done[0]:
+		await get_tree().process_frame
+
+
 ## Waits `ticks` simulation ticks at `speed`. Progress goes from f0 to f1 meanwhile.
 func _grow_for(speed: float, ticks: int, f0 := 0.0, f1 := 0.0, what := "") -> void:
 	generation_progress.emit(f0, what)
@@ -675,38 +728,39 @@ func init_default_species(worldd: WorldManager, alifem: AlifeManager):
 	world_generated = false
 	# 1) Trees and spiky flowers, each batch in its own area
 	generation_progress.emit(0.02, "Planting trees and flowers")
-	var areas: Array = []
-	for b in tree_batches:
-		SpawnAlifeAround(SP_TREE, trees_per_batch, _new_area(areas), tree_batch_radius)
-	for b in spiky_batches:
-		SpawnAlifeAround(SP_SPIKY, spiky_per_batch, _new_area(areas), spiky_batch_radius, 100, 2)
-
-	# 2) Berries, anywhere
-	SpawnRandomAlife(SP_GLOWBERRY, glowberry_count, 2000, 4)
+	await _run_free(func():
+		var areas: Array = []
+		for b in tree_batches:
+			SpawnAlifeAround(SP_TREE, trees_per_batch, _new_area(areas), tree_batch_radius)
+		for b in spiky_batches:
+			SpawnAlifeAround(SP_SPIKY, spiky_per_batch, _new_area(areas), spiky_batch_radius, 100, 2)
+		# 2) Berries, anywhere
+		SpawnRandomAlife(SP_GLOWBERRY, glowberry_count, 2000, 4))
 
 	# Trees grow first (their shade is in place before the grass comes)
 	await _grow_for(tree_speed, tree_ticks, 0.05, 0.4, "Growing the trees")
 
 	# 3) Grass, then grown fast
-	SpawnRandomAlife(SP_GRASS, grass_count, 100, 2)
+	await _run_free(func(): SpawnRandomAlife(SP_GRASS, grass_count, 100, 2))
 	await _grow_for(grass_speed, grass_ticks, 0.4, 0.7, "Growing the grass")
 
 	# 4) Clover moss, then grown fast
-	SpawnRandomAlife(SP_CLOVERMOSS, moss_count, 100, 2)
+	await _run_free(func(): SpawnRandomAlife(SP_CLOVERMOSS, moss_count, 100, 2))
 	await _grow_for(moss_speed, moss_ticks, 0.7, 0.9, "Spreading the moss")
 	generation_progress.emit(0.95, "Waking the animals")
 
 	# 5) The animals: sheep, crab, and jelly bees next to living spiky flowers
-	SpawnRandomAlife(SP_BUGSHEEP, bugsheep_count, 1000, 2)
-	SpawnRandomAlife(SP_SPIDERCRAB, spidercrab_count)
-	var spiky: ALIFE = species_array[SP_SPIKY]
-	var flowers := PackedInt32Array()
-	for j in spiky.entity_count:
-		if spiky.active_alife_array[j] == ACTIVE and spiky.alive_array[j] != 0:
-			flowers.append(j)
-	for n in jellybee_count:
-		var at = spiky.position_array[flowers[randi() % flowers.size()]] if flowers.size() > 0 else null
-		SpawnAlifeAround(SP_JELLYBEE, 1, at, jellybee_radius, 100, 0)
+	await _run_free(func():
+		SpawnRandomAlife(SP_BUGSHEEP, bugsheep_count, 1000, 2)
+		SpawnRandomAlife(SP_SPIDERCRAB, spidercrab_count)
+		var spiky: ALIFE = species_array[SP_SPIKY]
+		var flowers := PackedInt32Array()
+		for j in spiky.entity_count:
+			if spiky.active_alife_array[j] == ACTIVE and spiky.alive_array[j] != 0:
+				flowers.append(j)
+		for n in jellybee_count:
+			var at = spiky.position_array[flowers[randi() % flowers.size()]] if flowers.size() > 0 else null
+			SpawnAlifeAround(SP_JELLYBEE, 1, at, jellybee_radius, 100, 0))
 
 	sim_manager.set_simulation_speed(1)
 	print("default species ready (tick %d)" % sim_manager.total_time)
@@ -717,20 +771,33 @@ func init_default_species(worldd: WorldManager, alifem: AlifeManager):
 
 # --- Save / restore a whole world (SceneMemory: coming back to a scene) ------------------
 
+## Species never saved with the world: they start empty when a scene comes back, because
+## something in the scene makes them again (NPCs: their NpcSpots spawn them at every load).
+@export var transient_species: PackedStringArray = ["NPC"]
+## Plain Arrays that are never per-agent data (not saved even when their size matches).
+const _NOT_AGENT_ARRAYS := ["free_indices", "spawn_per_chunk", "remove_per_chunk",
+		"update_per_chunk", "fields", "offsets", "_shake_tweens", "_flying",
+		"_eats_per_chunk", "_spikes_per_chunk", "_hits_per_chunk", "_alerts_per_chunk"]
+
 ## Everything about every agent: each species' packed arrays (positions, energy, life
 ## stage, growth, its own extras: fruits, hunt, stages...), counts, free slots, and the
 ## sun grid's shade stamps. skip: [species_name, index] removed again after a restore
 ## (the players' characters: they travel with the players).
 func save_state(skip: Array) -> Dictionary:
-	var d := {"species": {}, "sun": world.SUN_stamp.duplicate(), "skip": skip.duplicate(true)}
+	var d := {"species": {}, "sun": _own_copy(world.SUN_stamp), "skip": skip.duplicate(true)}
 	for sp in species_array:
+		if sp.species_name in transient_species:
+			continue                              # made again by the scene (NpcSpots...)
 		var s := {}
 		for p in sp.get_property_list():
 			if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE == 0:
 				continue
 			var v = sp.get(p.name)
 			if _is_packed(v):
-				s[p.name] = v.duplicate()
+				s[p.name] = _own_copy(v)
+			elif v is Array and v.size() == sp.entity_count and v.size() > 0 \
+					and not (p.name in _NOT_AGENT_ARRAYS):
+				s["#" + p.name] = v.duplicate()   # per-agent plain Array (e.g. NpcData list)
 		for name in _AGENT_ARRAYS:
 			if s.has(name) and s[name].size() != sp.entity_count:
 				push_warning("save %s: %s has %d entries, entity_count %d" % [
@@ -752,9 +819,15 @@ func restore_state(d: Dictionary) -> void:
 		if s == null:
 			continue                              # a species this world didn't have: empty
 		for k in s:
-			if str(k).begins_with("@") or _is_scratch(str(k)):
+			var key := str(k)
+			if key.begins_with("@") or _is_scratch(key):
 				continue
-			sp.set(k, s[k].duplicate())
+			if key.begins_with("#"):
+				var arr = sp.get(key.substr(1))
+				if arr is Array:
+					arr.assign(s[k])               # keeps a typed Array's type
+				continue
+			sp.set(k, _own_copy(s[k]))
 		sp.entity_count = s["@entity_count"]
 		sp.active_entity_count = s["@active_entity_count"]
 		sp.free_indices = s["@free_indices"].duplicate()
@@ -776,7 +849,7 @@ func restore_state(d: Dictionary) -> void:
 				sp.Release_Life(i)                # carried / in the air: put down here
 			if sp.active_alife_array[i] != 0:
 				sp.pending_multimesh_drawn_id.append(i)
-	world.SUN_stamp = d["sun"].duplicate()
+	world.SUN_stamp = _own_copy(d["sun"])
 	carriers.clear()
 	for k in d["skip"]:                           # the old characters of the players
 		var sp = codex.species.get(k[0])
@@ -788,6 +861,59 @@ func restore_state(d: Dictionary) -> void:
 	world_generated = true
 	generation_progress.emit(1.0, "Ready")
 	generation_finished.emit()
+
+
+## Debug: a species' agents born / removed DURING a tick (the cause of out-of-bounds errors
+## in a species' tick). Recorded from any thread, printed after the tick (main thread),
+## once per case: "GRASS Build_New_Life during BUGSHEEP's tick".
+@export var detect_tick_changes := true
+var _job_species := {}                          # worker thread id -> species whose tick runs
+var _tick_reports := {}                         # message -> true (not printed yet)
+var _tick_reported := {}                        # messages already printed
+var _report_lock := Mutex.new()
+
+
+func report_tick_change(target: String, what: String) -> void:
+	var tid := OS.get_thread_caller_id()
+	_report_lock.lock()
+	var who: String = "the main thread (a node)" if tid == OS.get_main_thread_id() \
+			else "%s's tick" % _job_species.get(tid, "a field job")
+	var msg := "%s %s during %s" % [target, what, who]
+	if not _tick_reported.has(msg):
+		_tick_reports[msg] = true
+	_report_lock.unlock()
+
+
+func _print_tick_reports() -> void:
+	if _tick_reports.is_empty():
+		return
+	_report_lock.lock()
+	var msgs := _tick_reports.keys()
+	_tick_reports.clear()
+	for m in msgs:
+		_tick_reported[m] = true
+	_report_lock.unlock()
+	for m in msgs:
+		push_error("Agents changed while a tick ran: %s (use the spawn / remove lists, or when_free)" % m)
+
+
+## Debug: every tick, checks that each species' main arrays are as long as entity_count,
+## and says which one isn't (and where it was noticed) the first time it happens.
+@export var check_array_sizes := true
+var _size_warned := {}
+
+func _check_tick_sizes(sp, when: String) -> void:
+	var n: int = sp.entity_count
+	for name in ["current_energy_array", "active_alife_array", "alive_array", "position_array",
+			"current_life_state", "current_biomass", "current_size", "current_health"]:
+		var a = sp.get(name)
+		if a.size() != n:
+			var key: String = sp.species_name + name
+			if not _size_warned.has(key):
+				_size_warned[key] = true
+				push_error("%s: %s has %d entries but entity_count is %d (%s, tick running: %s)" % [
+						sp.species_name, name, a.size(), n, when, tick_running()])
+				print_stack()
 
 
 ## Arrays not worth restoring: rebuilt every tick (and their indices would be stale).
@@ -824,6 +950,18 @@ func _check_sizes(sp) -> void:
 		sp.set(name, a)
 
 
+## A packed array copy with its OWN memory. duplicate() alone shares the memory with the
+## original until one of them is written (copy-on-write): the next tick, every worker
+## thread writing that species' array would make the copy at the same time, and one of
+## them ends up writing into an array being swapped (out of bounds, or a crash).
+## Writing one entry here, on the main thread, makes the copy now.
+func _own_copy(v):
+	var c = v.duplicate()
+	if c.size() > 0:
+		c[0] = c[0]
+	return c
+
+
 func _is_packed(v) -> bool:
 	return v is PackedByteArray or v is PackedInt32Array or v is PackedInt64Array \
 			or v is PackedFloat32Array or v is PackedFloat64Array or v is PackedStringArray \
@@ -833,6 +971,12 @@ func _is_packed(v) -> bool:
 func init_species_from_codex(worldd:WorldManager,alifem:AlifeManager):
 	species_array = []
 	for sp in codex.species_list:
+		# The same species object used by another (older) scene's manager: that one must
+		# never tick it again, or both scenes write the same arrays.
+		var old = sp.alifemanager
+		if old != null and old != alifem and is_instance_valid(old):
+			push_warning("%s is shared with another scene's AlifeManager (codex): halting that one" % sp.species_name)
+			old.halt()
 		sp.init(worldd,alifem)
 		sp.species_id = species_array.size()
 		species_array.append(sp)

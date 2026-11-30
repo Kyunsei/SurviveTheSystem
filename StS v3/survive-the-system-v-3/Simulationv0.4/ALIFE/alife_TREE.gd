@@ -77,7 +77,7 @@ func _init() -> void:
 	max_health = 25
 	max_energy = 1000
 	max_life_cycle = 5 #growt_cost size -1
-	growth_cost = [0,200,300,500,1000,2000] #Should be size of max_life
+	growth_cost = [0,200,400,600,800,1000] #Should be size of max_life
 	growth_rate = 3
 	
 	
@@ -234,6 +234,7 @@ func Build_New_Life(pos: Vector3, e: float = seed_energy,lc:=0, col := Color(0.1
 		fruit_offset.append(Vector3.ZERO)
 		holding.append(-1)
 		held_by.append(-1)		
+		pilot_id.append(-1)                      # like every species (save / restore checks it)
 
 		current_sungrid_id.append(get_cell_id(pos,world.SUN_cell_size,world.SUN_GRID_W,world.SUN_GRID_H,world.SUN_GRID_D))
 		current_grid_id.append(get_cell_id(pos,alifemanager.cell_size,alifemanager.GRID_W,alifemanager.GRID_H,alifemanager.GRID_D))
@@ -270,6 +271,7 @@ func Build_New_Life(pos: Vector3, e: float = seed_energy,lc:=0, col := Color(0.1
 		fruit_offset[i] = Vector3.ZERO
 		holding[i] =-1
 		held_by[i] = -1	
+		pilot_id[i] = -1
 
 	active_entity_count += 1
 	if photosynthesis_on and stored == 1:

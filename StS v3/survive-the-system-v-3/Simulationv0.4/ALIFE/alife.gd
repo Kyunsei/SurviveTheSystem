@@ -2120,6 +2120,7 @@ func Build_and_remove_pendings():
 
 
 func Build_New_Life(pos: Vector3, e: float = seed_energy,lc:= 0, col := Color(0.159, 0.555, 0.215, 1.0)):
+	_warn_if_ticking("Build_New_Life")
 	if alifemanager.global_entity_count >= alifemanager.maxLife and alifemanager.maxLife>0:
 		return
 
@@ -2193,6 +2194,7 @@ func Build_New_Life(pos: Vector3, e: float = seed_energy,lc:= 0, col := Color(0.
 
 
 func Remove_Life(i):
+	_warn_if_ticking("Remove_Life")
 	if active_alife_array[i] == 0:
 		return 
 	active_alife_array[i]= 0
@@ -2240,6 +2242,16 @@ func Release_Life(i):
 
 			
 	pending_multimesh_drawn_id.append(i)	
+
+## Debug: a birth / removal while a tick runs grows or changes arrays the species' own
+## tick is using (out of bounds errors). Reported by AlifeManager after the tick (main
+## thread: never the debugger from a worker). Off: AlifeManager.detect_tick_changes.
+func _warn_if_ticking(what: String) -> void:
+	if alifemanager == null or not alifemanager.detect_tick_changes \
+			or not alifemanager.tick_running():
+		return                                   # between ticks (update_alife...): fine
+	alifemanager.report_tick_change(species_name, what)
+
 
 func find_free_index():
 	var i : int
