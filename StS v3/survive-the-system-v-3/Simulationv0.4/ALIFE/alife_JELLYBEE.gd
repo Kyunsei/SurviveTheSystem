@@ -88,7 +88,7 @@ func Build_New_Life(pos: Vector3, e: float = seed_energy, lc := 0, col := Color(
 
 ## Bees can't be picked up.
 func can_be_carried(_i: int) -> bool:
-	return false
+	return true
 
 
 func run_chunk_simulation(start: int, end: int, local_id: int, delta: float, dt: float, sim_speed: float) -> void:
