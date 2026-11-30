@@ -318,7 +318,7 @@ ship = NodePath("..")
 follow_view = false
 follow_tilt = false
 
-[node name="collector" parent="." unique_id=496319087 instance=ExtResource("2_fyipi")]
+[node name="collector" parent="." unique_id=496319087 groups=["navmesh_source"] instance=ExtResource("2_fyipi")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 80.69829, 30.37988, 83.60416)
 factor = 1.0
 follow_view = false
