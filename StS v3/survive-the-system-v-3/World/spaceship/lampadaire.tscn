@@ -1,0 +1,47 @@
+[gd_scene format=3 uid="uid://tp1xax7irw07"]
+
+[ext_resource type="Texture2D" uid="uid://dtlvyieaet2kt" path="res://assets/assets kyun/texture_metal_1.png" id="1_7modv"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_keavj"]
+albedo_color = Color(0.28, 0.28, 0.28, 1)
+albedo_texture = ExtResource("1_7modv")
+metallic = 0.2
+metallic_specular = 1.0
+roughness = 0.2
+emission_enabled = true
+emission_energy_multiplier = 0.2
+uv1_triplanar = true
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_fk680"]
+material = SubResource("StandardMaterial3D_keavj")
+top_radius = 0.1
+bottom_radius = 0.1
+height = 6.0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5pyta"]
+emission_enabled = true
+emission = Color(1, 1, 1, 1)
+emission_energy_multiplier = 3.0
+
+[sub_resource type="SphereMesh" id="SphereMesh_senyo"]
+material = SubResource("StandardMaterial3D_5pyta")
+height = 0.8
+
+[node name="Lampadaire" type="Node3D" unique_id=1836689525]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=355187846]
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_fk680")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="MeshInstance3D" unique_id=465592464]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4, 0)
+mesh = SubResource("SphereMesh_senyo")
+
+[node name="OmniLight3D" type="OmniLight3D" parent="MeshInstance3D/MeshInstance3D" unique_id=1604204959]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.099999905, 0)
+shadow_enabled = true
+shadow_transmittance_bias = 1.0
+distance_fade_begin = 10.0
+distance_fade_shadow = 15.0
+omni_range = 25.0
+omni_attenuation = 0.3
