@@ -73,7 +73,7 @@ func _init() -> void:
 	"land_item": preload("uid://bjfnr7ydej47f"),
 	"dash": preload("uid://db82k3onoajt6"),
 	"eat" : [preload("uid://dwn65entvgo36"), preload("uid://be2dyyd8785wq"), preload("uid://dsbgechxs50pb")],
-	"death" : preload("uid://d25j74hg27ow2")
+	"death" : preload("uid://v8mx2xwynwpb")
 	}
 	sound_volumes = {"attack": -12}
 # ---- Stats --------------------------------------------------------------------------
