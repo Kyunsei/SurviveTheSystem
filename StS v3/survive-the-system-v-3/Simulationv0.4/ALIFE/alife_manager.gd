@@ -12,6 +12,12 @@ class_name AlifeManager
 
 
 
+## World generation (init_default_species) or restore: progress for a loading screen,
+## then finished (world_generated = true): players may spawn.
+signal generation_progress(fraction: float, what: String)
+signal generation_finished
+var world_generated := false
+
 #Simulation par---------
 var maxLife = 70000# 0#80000 #0 # 0
 var total_time := 0.0
@@ -586,60 +592,113 @@ const SP_SPIDERCRAB := 6
 const SP_JELLYBEE := 8
 
 @export_group("Default species")
-@export var warmup_ticks := 30          # glowberry + trees grow fast (speed 5000)
-@export var plants_ticks := 180         # spiky + grass settle before the moss
-@export var moss_ticks := 120           # moss spreads before the animals come
-@export var tree_batches := 4
-@export var trees_per_batch := 15
-@export var tree_batch_radius := 25.0
-@export var spiky_batches := 2
-@export var spiky_per_batch := 15
-@export var spiky_batch_radius := 8.0
+## 1) Areas: trees and spiky flowers in batches, each batch in its own spot
+@export var tree_batches := 3
+@export var trees_per_batch := 25
+@export var tree_batch_radius := 45.0
+@export var spiky_batches := 4
+@export var spiky_per_batch := 50
+@export var spiky_batch_radius := 20.0
+## Batch centers at least this far from each other (world units): areas don't overlap
+@export var area_spacing := 40.0
+## 2) Berries, anywhere
+@export var glowberry_count := 10
+## Then the trees (and spiky flowers, berries) grow fast, before any grass is there
+@export var tree_speed := 10000.0
+@export var tree_ticks := 50           # simulation ticks at tree_speed (0 = no growth phase)
+## 3) Grass, then grown fast
+@export var grass_count := 3000
+@export var grass_speed := 5000.0
+@export var grass_ticks := 50          # simulation ticks at grass_speed
+## 4) Clover moss, then grown fast
+@export var moss_count := 1000
+@export var moss_speed := 1000.0
+@export var moss_ticks := 20
+## 5) Animals
+@export var bugsheep_count := 20
+@export var spidercrab_count := 1
 @export var jellybee_count := 10
-@export var jellybee_radius := 3.0      # how close to a flower they appear
+@export var jellybee_radius := 3.0      # how close to a spiky flower they appear
 
 
 ## nb agents of species alifeID within radius of center (center = null: a random spot).
 func SpawnAlifeAround(alifeID: int, nb: int, center, radius: float, e: float = 0.0, lc: int = 0) -> void:
 	var sp: ALIFE = species_array[alifeID]
 	if center == null:
-		var half := Vector3(world.size.x / 2, 0, world.size.z / 2)
-		center = sp.pick_random_position(half, half)
+		center = _random_spot()
 	for n in nb:
 		var pos: Vector3 = sp.pick_random_position(Vector3(radius, 0, radius), Vector3(center.x, 0, center.z))
 		sp.Build_New_Life(pos, e if e != 0.0 else sp.seed_energy, lc)
 
 
+## A random spot on the ground, anywhere in the world.
+func _random_spot() -> Vector3:
+	var half := Vector3(world.size.x / 2, 0, world.size.z / 2)
+	return species_array[0].pick_random_position(half, half)
+
+
+## A random spot at least area_spacing away from every spot in `used` (shortest way
+## through wrapped borders), added to `used`. Not found after a few tries: the farthest one.
+func _new_area(used: Array) -> Vector3:
+	var best := _random_spot()
+	var best_d := -1.0
+	for attempt in 40:
+		var p := _random_spot()
+		var d := INF
+		for q in used:
+			d = minf(d, WorldWrap.nearest_image(q, p).distance_to(p))
+		if d >= area_spacing:
+			best = p
+			break
+		if d > best_d:
+			best_d = d
+			best = p
+	used.append(best)
+	return best
+
+
+## Waits `ticks` simulation ticks at `speed`. Progress goes from f0 to f1 meanwhile.
+func _grow_for(speed: float, ticks: int, f0 := 0.0, f1 := 0.0, what := "") -> void:
+	generation_progress.emit(f0, what)
+	if ticks <= 0:
+		return
+	sim_manager.set_simulation_speed(speed)
+	var start: float = sim_manager.total_time
+	var target: float = start + ticks
+	while sim_manager.total_time < target:
+		await get_tree().process_frame
+		var t := clampf((sim_manager.total_time - start) / float(ticks), 0.0, 1.0)
+		generation_progress.emit(lerpf(f0, f1, t), what)
+
+
 func init_default_species(worldd: WorldManager, alifem: AlifeManager):
-	var target := 0.0                      # sim_manager.total_time to wait for
-
-	# Wave 1: slow plants, grown fast
-	SpawnRandomAlife(SP_GLOWBERRY, 10, 2000, 4)
+	world_generated = false
+	# 1) Trees and spiky flowers, each batch in its own area
+	generation_progress.emit(0.02, "Planting trees and flowers")
+	var areas: Array = []
 	for b in tree_batches:
-		SpawnAlifeAround(SP_TREE, trees_per_batch, null, tree_batch_radius)
-	sim_manager.set_simulation_speed(5000)
-	target = sim_manager.total_time + warmup_ticks
-	while sim_manager.total_time < target:
-		await get_tree().process_frame
-
-	# Wave 2: spiky patches and grass
-	sim_manager.set_simulation_speed(100)
+		SpawnAlifeAround(SP_TREE, trees_per_batch, _new_area(areas), tree_batch_radius)
 	for b in spiky_batches:
-		SpawnAlifeAround(SP_SPIKY, spiky_per_batch, null, spiky_batch_radius, 100, 2)
-	SpawnRandomAlife(SP_GRASS, 3000, 100, 2)
-	target = sim_manager.total_time + plants_ticks
-	while sim_manager.total_time < target:
-		await get_tree().process_frame
+		SpawnAlifeAround(SP_SPIKY, spiky_per_batch, _new_area(areas), spiky_batch_radius, 100, 2)
 
-	# Wave 3: moss
-	SpawnRandomAlife(SP_CLOVERMOSS, 1000, 100, 2)
-	target = sim_manager.total_time + moss_ticks
-	while sim_manager.total_time < target:
-		await get_tree().process_frame
+	# 2) Berries, anywhere
+	SpawnRandomAlife(SP_GLOWBERRY, glowberry_count, 2000, 4)
 
-	# Wave 4: animals, jelly bees next to living spiky flowers
-	SpawnRandomAlife(SP_BUGSHEEP, 20, 1000, 2)
-	SpawnRandomAlife(SP_SPIDERCRAB, 1)
+	# Trees grow first (their shade is in place before the grass comes)
+	await _grow_for(tree_speed, tree_ticks, 0.05, 0.4, "Growing the trees")
+
+	# 3) Grass, then grown fast
+	SpawnRandomAlife(SP_GRASS, grass_count, 100, 2)
+	await _grow_for(grass_speed, grass_ticks, 0.4, 0.7, "Growing the grass")
+
+	# 4) Clover moss, then grown fast
+	SpawnRandomAlife(SP_CLOVERMOSS, moss_count, 100, 2)
+	await _grow_for(moss_speed, moss_ticks, 0.7, 0.9, "Spreading the moss")
+	generation_progress.emit(0.95, "Waking the animals")
+
+	# 5) The animals: sheep, crab, and jelly bees next to living spiky flowers
+	SpawnRandomAlife(SP_BUGSHEEP, bugsheep_count, 1000, 2)
+	SpawnRandomAlife(SP_SPIDERCRAB, spidercrab_count)
 	var spiky: ALIFE = species_array[SP_SPIKY]
 	var flowers := PackedInt32Array()
 	for j in spiky.entity_count:
@@ -650,7 +709,125 @@ func init_default_species(worldd: WorldManager, alifem: AlifeManager):
 		SpawnAlifeAround(SP_JELLYBEE, 1, at, jellybee_radius, 100, 0)
 
 	sim_manager.set_simulation_speed(1)
-	print("finished (tick %d)" % sim_manager.total_time)
+	print("default species ready (tick %d)" % sim_manager.total_time)
+	world_generated = true
+	generation_progress.emit(1.0, "Ready")
+	generation_finished.emit()
+
+
+# --- Save / restore a whole world (SceneMemory: coming back to a scene) ------------------
+
+## Everything about every agent: each species' packed arrays (positions, energy, life
+## stage, growth, its own extras: fruits, hunt, stages...), counts, free slots, and the
+## sun grid's shade stamps. skip: [species_name, index] removed again after a restore
+## (the players' characters: they travel with the players).
+func save_state(skip: Array) -> Dictionary:
+	var d := {"species": {}, "sun": world.SUN_stamp.duplicate(), "skip": skip.duplicate(true)}
+	for sp in species_array:
+		var s := {}
+		for p in sp.get_property_list():
+			if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE == 0:
+				continue
+			var v = sp.get(p.name)
+			if _is_packed(v):
+				s[p.name] = v.duplicate()
+		for name in _AGENT_ARRAYS:
+			if s.has(name) and s[name].size() != sp.entity_count:
+				push_warning("save %s: %s has %d entries, entity_count %d" % [
+						sp.species_name, name, s[name].size(), sp.entity_count])
+		s["@entity_count"] = sp.entity_count
+		s["@active_entity_count"] = sp.active_entity_count
+		s["@free_indices"] = sp.free_indices.duplicate()
+		d["species"][sp.species_name] = s
+	return d
+
+
+## Puts a saved world back (right after init(), instead of init_default_species).
+## Carried / thrown agents are put back down where they were; nobody is played.
+func restore_state(d: Dictionary) -> void:
+	world_generated = false
+	generation_progress.emit(0.3, "Restoring the world")
+	for sp in species_array:
+		var s = d["species"].get(sp.species_name)
+		if s == null:
+			continue                              # a species this world didn't have: empty
+		for k in s:
+			if str(k).begins_with("@") or _is_scratch(str(k)):
+				continue
+			sp.set(k, s[k].duplicate())
+		sp.entity_count = s["@entity_count"]
+		sp.active_entity_count = s["@active_entity_count"]
+		sp.free_indices = s["@free_indices"].duplicate()
+		# Per-tick lists: never carried over (stale indices)
+		sp.pending_spawn_id = PackedInt32Array()
+		sp.pending_remove_id = PackedInt32Array()
+		sp.pending_multimesh_erase_id = PackedInt32Array()
+		sp.set("_agent_field_cell", PackedInt32Array())
+		sp.set("_fc_dirty", PackedInt32Array())
+		_check_sizes(sp)
+		sp.set("_fc_valid", false)               # field cells: recomputed at the next tick
+		sp.holding.fill(-1)
+		sp.held_by.fill(-1)
+		sp.pilot_id.fill(-1)
+		sp.pending_multimesh_drawn_id = PackedInt32Array()
+		for i in sp.entity_count:
+			var st: int = sp.active_alife_array[i]
+			if st == HELD or st == FLYING:
+				sp.Release_Life(i)                # carried / in the air: put down here
+			if sp.active_alife_array[i] != 0:
+				sp.pending_multimesh_drawn_id.append(i)
+	world.SUN_stamp = d["sun"].duplicate()
+	carriers.clear()
+	for k in d["skip"]:                           # the old characters of the players
+		var sp = codex.species.get(k[0])
+		if sp != null and k[1] < sp.entity_count and sp.active_alife_array[k[1]] != 0:
+			sp.Remove_Life(k[1])
+	for sp in species_array:
+		sp.set_chunk(0)
+	update_alife()                                # offsets, contact grid
+	world_generated = true
+	generation_progress.emit(1.0, "Ready")
+	generation_finished.emit()
+
+
+## Arrays not worth restoring: rebuilt every tick (and their indices would be stale).
+func _is_scratch(n: String) -> bool:
+	return n.begins_with("pending_") or n.begins_with("_part_") or n.begins_with("_dep_") \
+			or n == "_agent_field_cell" or n == "_fc_dirty" or n == "_jitter"
+
+
+## Every per-agent array must be exactly entity_count long (the species loop up to it).
+## A different one (saved mid-change, or a species that grows its own arrays its own way)
+## is resized here, and named in a warning.
+const _AGENT_ARRAYS := ["position_array", "current_energy_array", "current_velocity",
+		"new_velocity", "facing", "active_alife_array", "alive_array", "current_action",
+		"current_life_state", "current_biomass", "current_age", "current_size",
+		"current_health", "current_max_health", "current_sungrid_id", "current_grid_id",
+		"holding", "held_by", "pilot_id", "current_cpu_cost", "current_color",
+		"color_packed", "neighbour_count"]
+
+func _check_sizes(sp) -> void:
+	var n: int = sp.entity_count
+	for name in _AGENT_ARRAYS:
+		if not (name in sp):
+			continue
+		var a = sp.get(name)
+		if not _is_packed(a) or a.size() == n:
+			continue
+		push_warning("restore %s: %s has %d entries, entity_count %d: resized" % [
+				sp.species_name, name, a.size(), n])
+		var old: int = a.size()
+		a.resize(n)
+		if name == "holding" or name == "held_by" or name == "pilot_id":
+			for k in range(old, n):
+				a[k] = -1
+		sp.set(name, a)
+
+
+func _is_packed(v) -> bool:
+	return v is PackedByteArray or v is PackedInt32Array or v is PackedInt64Array \
+			or v is PackedFloat32Array or v is PackedFloat64Array or v is PackedStringArray \
+			or v is PackedVector2Array or v is PackedVector3Array or v is PackedColorArray
 
 
 func init_species_from_codex(worldd:WorldManager,alifem:AlifeManager):

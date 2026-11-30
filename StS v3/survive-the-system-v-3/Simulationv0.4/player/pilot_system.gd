@@ -365,10 +365,15 @@ func _find_targets(pl: Pilot) -> void:
 	var agent_score := agent_dist / maxf(target_range, 0.001)
 	if id >= 0 and agent_dist <= target_range and agent_score < best_score:
 		var t := alifemanager.split_id(id)
-		pl.target_species = t[0]
-		pl.target_index = t[1]
-		pl.target_machine = null
-		best_score = agent_score
+		# Another player's character never steals the focus from a machine we stand at
+		# (two players at the shop: each one still opens it)
+		var other_player: bool = "pilot_id" in t[0] and t[1] < t[0].pilot_id.size() \
+				and t[0].pilot_id[t[1]] >= 0
+		if not (other_player and pl.target_machine != null):
+			pl.target_species = t[0]
+			pl.target_index = t[1]
+			pl.target_machine = null
+			best_score = agent_score
 
 	# Fruits hanging in trees aren't in the contact grid: asked to the species that have them
 	for fsp in alifemanager.species_array:

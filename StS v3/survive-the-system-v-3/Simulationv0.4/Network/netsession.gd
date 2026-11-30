@@ -178,8 +178,9 @@ func _process(delta: float) -> void:
 func between_ticks(delta: float) -> void:
 	if not Network.is_host():
 		return
-	if pilots._world_ready():
+	if pilots._world_ready() and alifemanager.world_generated:
 		Network.accept_pending()              # players who said hello: spawn their agents
+											  # (once the world is generated / restored)
 	_host_stop_silent_players()
 	_host_apply_client_moves()
 	_snap_timer += delta
@@ -306,6 +307,7 @@ func host_player_joined(peer_id: int) -> void:
 	if spawn_as_adult:
 		sp.current_life_state[i] = sp.max_life_cycle
 		sp.current_energy_array[i] = sp.max_energy * 0.8
+	SceneMemory.apply_player(sp, i, peer_id)  # its stats from the last scene (if it travelled)
 	var pl := pilots.add_pilot(sp, i, peer_id)
 	if pl == null:
 		return

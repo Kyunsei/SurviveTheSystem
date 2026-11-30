@@ -71,13 +71,13 @@ func _init() -> void:
 	duplication_range = 8
 	init_size = .5
 	
-	seed_energy = 100
-	seed_biomass = 10
+	seed_energy = 500
+	seed_biomass = 25
 	
 	max_health = 25
 	max_energy = 1000
 	max_life_cycle = 5 #growt_cost size -1
-	growth_cost = [0,200,100,100,100,100] #Should be size of max_life
+	growth_cost = [0,200,300,500,1000,2000] #Should be size of max_life
 	growth_rate = 3
 	
 	
@@ -176,7 +176,7 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 			stamp(sun_c,current_photo_range[i],0,current_photo_layer[i],-1.0)
 
 			current_size[i] += growth_rate
-			current_biomass[i] += g_cost/10
+			current_biomass[i] += g_cost/20
 			current_life_state[i] +=1
 			_energy -= g_cost	
 			current_photo_range[i]= current_photo_range[i]+1
@@ -381,6 +381,15 @@ func Interact(i:int, sp:ALIFE, local_id:int):
 	print("%s ID: %d shakes %s ID: %d" %[sp.species_name, local_id, species_name, i])
 	shake(i)                                     # sways (ALIFE.shake)
 	drop_fruits(i, 1.0)
+
+
+## A tree's parts: the fruits hanging in it (they go with it to a collector / shop).
+func attached_parts(i: int) -> Array:
+	var out := []
+	for j in hanging:
+		if parent_id[j] == i:
+			out.append([self, j])
+	return out
 
 
 ## Only seeds / fruits can be picked up, not grown trees.

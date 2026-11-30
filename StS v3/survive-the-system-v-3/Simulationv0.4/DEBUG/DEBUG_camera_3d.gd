@@ -262,7 +262,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	elif _act_pressed(event, "overlay_toggle", KEY_H):
 		show_overlay = not show_overlay
-		_overlay.visible = show_overlay
+		_update_overlay()
 
 
 ## Turn the view by an amount in radians (x = yaw, y = pitch). Mouse and look actions.
@@ -460,29 +460,15 @@ func _build_overlay() -> void:
 	layer.add_child(_overlay)
 
 
+## The key guide (bottom right): only in fly mode (free camera). Hidden while following
+## an agent (playing it, or watching it), whatever show_overlay says.
 func _update_overlay() -> void:
 	if _overlay == null:
 		return
-	var free_key := _key("free_cursor", "Esc")
+	_overlay.visible = show_overlay and not is_following()
+	if not _overlay.visible:
+		return
 	var hide_line := "%s  hide" % _key("overlay_toggle", "H")
-	if is_following() and _first_person:
-		_overlay.text = "\n".join([
-			"First person",
-			("Mouse  look around   %s  free cursor" % free_key if is_mouse_look()
-					else "%s / click  mouse look" % free_key),
-			hide_line,
-		])
-		return
-	if is_following():
-		_overlay.text = "\n".join([
-			"Following",
-			("Mouse  look around   %s  free cursor" % free_key if is_mouse_look()
-					else ("%s / click  mouse look" % free_key if _mouse_look else "Right drag  orbit")),
-			"%s / %s  distance %.1f" % [_key("camera_zoom_in"), _key("camera_zoom_out"),
-					follow_distance],
-			hide_line,
-		])
-		return
 
 	var move := PackedStringArray([_key("up"), _key("left"), _key("down"), _key("right")])
 	var short := true

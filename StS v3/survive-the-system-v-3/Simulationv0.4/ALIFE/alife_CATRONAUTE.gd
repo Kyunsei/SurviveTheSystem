@@ -31,7 +31,7 @@ func _init() -> void:
 	vframes=1
 	colour = Color(0.655, 0.154, 0.226, 1.0)
 
-	max_energy = 2000
+	max_energy = 100
 	max_speed = 12. #WIP might not work as intended
 
 	#LIFECYCLE/DUP
@@ -210,7 +210,7 @@ func run_chunk_simulation( start: int, end: int,local_id:int,delta:float, dt: fl
 				new_v = Vector3(randf_range(-1, 1), 0.0, randf_range(-1, 1)) # small nudge
 
 	#--------maintain cost
-		_energy += -.25 * step                      # 2 energy / s
+		_energy += -.010 * step                      # 2 energy / s
 
 	#--------DEATH: starving (energy at 0) costs health; no health left = dead
 		_energy = starve(i, _energy, step)

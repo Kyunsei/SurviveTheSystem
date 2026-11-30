@@ -8,7 +8,6 @@ const UPKEEP := 0.7
 ## Where it may grow: its species' height grid (given by NavWorld), null = flat ground.
 var height_grid: HeightGrid = null
 
-
 func _init() -> void:
 	moves = false
 	positions_static = true                      # never moves: field cells are cached
@@ -24,12 +23,12 @@ func _init() -> void:
 	#LIFECYCLE/DUP
 	duplication_range = 50
 	init_size = 0.5
-	seed_energy = 50
+	seed_energy = 100
 	seed_biomass = 5
-	max_life_cycle = 3
+	max_life_cycle = 2
 	max_health = 5
-	growth_cost = [50,50,50,50] #Should be size of max_life
-	growth_rate = 0.4
+	growth_cost = [50,50,100] #Should be size of max_life
+	growth_rate = 0.6
 	
 	spawn_on_floor = false
 
@@ -51,7 +50,7 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 
 	# Constants for this chunk
 	var step := dt * sim_speed
-	var photo_rate := 1.0
+	var photo_rate := 1
 	var opt := float(photo_optimal_value)
 	var inv_2w2 :float= 1.0 / (2.0 * photo_optimal_width * photo_optimal_width)
 	var feed_below := FEED_BELOW * sim_speed
@@ -86,7 +85,7 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 		var cost: float = costs[life]
 		if life < top and e >= cost * 1.2:
 			current_size[i] += grow
-			current_biomass[i] += 5.0
+			current_biomass[i] += 5.0 #cost/20
 			current_life_state[i] = life + 1
 			e -= cost
 

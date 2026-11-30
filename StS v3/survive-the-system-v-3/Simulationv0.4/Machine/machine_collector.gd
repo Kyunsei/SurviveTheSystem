@@ -95,7 +95,26 @@ func _ready() -> void:
 	super()
 	_label.visible = false                     # the scene has its own labels
 	_compute_goal()
+	if not SceneMemory.collector.is_empty() and not _net_client():
+		load_state(SceneMemory.collector)       # came from another scene: same mission
 	_update_texts()
+
+
+## Its mission state, to carry it to the next scene (SceneMemory).
+func save_state() -> Dictionary:
+	return {"collected": biomass_collected, "thresholds": thresholds.duplicate(),
+			"next": _next, "collecting": collecting, "mission": mission,
+			"credits": _credits_this_mission}
+
+
+func load_state(d: Dictionary) -> void:
+	biomass_collected = d["collected"]
+	thresholds.assign(d["thresholds"])
+	_next = d["next"]
+	collecting = d["collecting"]
+	mission = d["mission"]
+	_credits_this_mission = d["credits"]
+	_compute_goal()
 
 
 ## Records InsideMesh's full shape (as placed in the editor).
@@ -140,11 +159,10 @@ func interact(_agent_species, _agent_index: int, held_species, held_index: int) 
 		print("COLLECTOR: you try to give an item")
 		return false
 
-	# An agent: consumed
-	var b: float = maxf(held_species.current_biomass[held_index], 0.0)
-	held_species.alifemanager.unlink(held_species, held_index)
-	held_species.Remove_Life(held_index)
-	_collect(b, held_species.species_name)
+	# An agent: consumed, with its parts (a tree's hanging fruits...)
+	var b: float = held_species.biomass_with_parts(held_index)
+	var n: int = held_species.remove_with_parts(held_index)
+	_collect(b, held_species.species_name + (" + %d parts" % (n - 1) if n > 1 else ""))
 	return true
 
 

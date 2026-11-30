@@ -24,13 +24,25 @@ var wander_turn := 1.5                       # random turning while wandering
 #FOOD (set in _init)
 var flower_species := "SPIKYFLOWER"
 var ready_field := "ready"                   # the flower's scent of ready flowers
-var see_rings := 2                           # contact cells searched for a flower
+var see_rings := 3                           # contact cells searched for a READY flower
+var scent_min := 0.05                        # weaker scent: ignored (old trail), it wanders
+var spread := 1.5                            # keeps this far from the nearest other bee
+var w_spread := 1.0                          # how strongly
 var eat_radius := 1.2                        # how close it must be to eat
 var bite := 5.0                              # biomass taken from the flower
 var energy_per_biomass := 4.0                # energy gained per biomass eaten
 var full_time := 6.0                         # simulated seconds resting after a meal
 var upkeep := 0.5                            # energy lost per simulated second
 var breed_energy := 120.0                    # lays a new bee at this energy (0: never)
+
+#POPULATION: each bee needs flowers_per_bee grown flowers (stage >= flower_min_stage)
+#   - a bee only lays a new one if there are enough flowers for one more bee
+#   - too many bees for the flowers: they burn energy faster (upkeep x bees / room), so the
+#     extra ones starve until the population fits again
+var flowers_per_bee := 10
+var flower_min_stage := 2                    # flowers that count (2 = grown, not seedlings)
+var _room := 0.0                             # bees the flowers can feed (main thread, each tick)
+var _bees := 0                               # living bees (main thread, each tick)
 
 #TINT: each bee gets a random colour (hue at random, these saturation / brightness ranges)
 var tint_saturation := Vector2(0.3, 0.8)
@@ -112,8 +124,10 @@ func run_chunk_simulation(start: int, end: int, local_id: int, delta: float, dt:
 	var fsp = am.codex.species.get(flower_species)
 	var fsid: int = fsp.species_id if fsp != null else -1
 	var fid: int = fsp.field_id(ready_field) if fsp != null else -1
-	var flo: int = am.global_species_offset[fsid] if fsid >= 0 else 0
 	var e2 := eat_radius * eat_radius
+	# Crowding: more bees than the flowers can feed -> each one burns energy faster
+	var crowd := maxf(float(_bees) / maxf(_room, 0.5), 1.0)
+	var can_breed := _bees + 1 <= int(_room)
 
 	for i in range(start, end):
 		if active_alife_array[i] != 1:
@@ -138,11 +152,11 @@ func run_chunk_simulation(start: int, end: int, local_id: int, delta: float, dt:
 		if full[i] > 0.0:
 			full[i] -= step                      # resting after a meal: just wanders
 		elif fsid >= 0:
-			var f: Vector4 = find_nearest(p, -1, fsid, see_rings)
-			var k := int(f.w) - flo
-			if f.w >= 0.0 and k >= 0 and k < fsp.entity_count \
-					and fsp.alive_array[k] != 0 \
-					and fsp.current_life_state[k] == ALIFE_SPIKYFLOWER.STAGE_MATURE:
+			# The nearest flower that is READY (not just the nearest flower: in a patch it's
+			# nearly always a seedling or a pollinated one, and the bees got stuck there)
+			var f := _nearest_ready(p, fsp, see_rings)
+			var k := int(f.w)
+			if k >= 0:
 				var to := Vector3(f.x, 0.0, f.z)  # flat distance: it flies above the flower
 				if to.length_squared() <= e2:
 					meals.append(i)
@@ -150,10 +164,20 @@ func run_chunk_simulation(start: int, end: int, local_id: int, delta: float, dt:
 				else:
 					dir = to.normalized()
 			elif fid >= 0:
-				var g: Vector3 = fsp.field_gradient(fid, field_cell(p))
+				# None in sight: the scent of ready flowers, if it's fresh enough
+				var c := field_cell(p)
+				var g: Vector3 = fsp.field_gradient(fid, c)
 				g.y = 0.0
-				if g.length_squared() > 1e-6:
+				if fsp.field_diffused(fid)[c] > scent_min and g.length_squared() > 1e-6:
 					dir = g.normalized()          # follows the scent of ready flowers
+
+		#--------SPREAD: away from the nearest other bee (no swarm on one spot)
+		var nb: Vector4 = find_nearest(p, i + am.global_species_offset[species_id], species_id, 1)
+		if nb.w >= 0.0:
+			var away := -Vector3(nb.x, 0.0, nb.z)
+			var dd := away.length()
+			if dd < spread and dd > 1e-4:
+				dir = (dir + away / dd * (1.0 - dd / spread) * w_spread).normalized()
 
 		#--------VELOCITY: toward the flower / scent, else wanders
 		var flat := Vector3(v.x, 0.0, v.z)
@@ -172,9 +196,9 @@ func run_chunk_simulation(start: int, end: int, local_id: int, delta: float, dt:
 		var new_v := Vector3(flat.x, vy, flat.z).limit_length(max_speed)
 
 		#--------ENERGY: upkeep, starving, laying a new bee
-		e -= upkeep * step
+		e -= upkeep * crowd * step
 		e = starve(i, e, step)
-		if breed_energy > 0.0 and e >= breed_energy:
+		if breed_energy > 0.0 and e >= breed_energy and can_breed:
 			e -= seed_energy
 			local_pending_spawn_id.append(i)
 		current_energy_array[i] = minf(e, max_energy)
@@ -197,10 +221,66 @@ func run_chunk_simulation(start: int, end: int, local_id: int, delta: float, dt:
 		_eats_per_chunk[local_id] = meals
 
 
+## Nearest READY flower (alive, waiting for pollen) of fsp around p, searched on the contact
+## grid ring by ring (wrap-aware). Vector4(dx, dy, dz, local index), index -1 if none.
+func _nearest_ready(p: Vector3, fsp, max_rings: int) -> Vector4:
+	var am := alifemanager
+	var W: int = am.GRID_W
+	var H: int = am.GRID_H
+	var D: int = am.GRID_D
+	var cs: Vector3 = am.cell_size
+	var cell_items: PackedInt32Array = am.cell_items
+	var sorted_pos: PackedVector3Array = am.sorted_pos
+	var offs: PackedInt32Array = am.global_species_offset
+	var lo := offs[fsp.species_id]
+	var hi := offs[fsp.species_id + 1]
+	var ws: Vector3 = world.size
+	var wx: bool = world.border_type_x == world.Border.WRAP
+	var wz: bool = world.border_type_z == world.Border.WRAP
+	var cx := clampi(int(p.x / cs.x), 0, W - 1)
+	var cz := clampi(int(p.z / cs.z), 0, D - 1)
+	var lim_x := mini(max_rings, (W - 1) / 2) if wx else max_rings
+	var lim_z := mini(max_rings, (D - 1) / 2) if wz else max_rings
+	var cmin := minf(cs.x, cs.z)
+	var best := -1
+	var best_d2 := INF
+	var best_d := Vector3.ZERO
+	for r in max_rings + 1:
+		if best >= 0 and best_d2 <= pow((r - 1) * cmin, 2):
+			break                                # nothing closer can be farther out
+		for dz in range(-mini(r, lim_z), mini(r, lim_z) + 1):
+			var z := cz + dz
+			if not wz and (z < 0 or z >= D): continue
+			var zw := posmod(z, D)
+			for dx in range(-mini(r, lim_x), mini(r, lim_x) + 1):
+				if maxi(absi(dx), absi(dz)) != r:
+					continue
+				var x := cx + dx
+				if not wx and (x < 0 or x >= W): continue
+				var xw := posmod(x, W)
+				for y in H:
+					var span := am.cell_span(xw + W * (y + H * zw), lo, hi)
+					for k in range(span.x, span.y):
+						var local: int = cell_items[k] - lo
+						if fsp.active_alife_array[local] != 1 or fsp.alive_array[local] == 0 \
+								or fsp.current_life_state[local] != ALIFE_SPIKYFLOWER.STAGE_MATURE:
+							continue
+						var d: Vector3 = sorted_pos[k] - p
+						if wx: d.x -= ws.x * roundf(d.x / ws.x)
+						if wz: d.z -= ws.z * roundf(d.z / ws.z)
+						var d2 := d.length_squared()
+						if d2 < best_d2:
+							best_d2 = d2
+							best = local
+							best_d = d
+	return Vector4(best_d.x, best_d.y, best_d.z, float(best))
+
+
 ## Spawns / removes, then the meals found this tick (main thread: it changes the flowers).
 func Build_and_remove_pendings():
 	super()
 	var fsp = alifemanager.codex.species.get(flower_species)
+	_count_population(fsp)
 	if fsp != null:
 		for list in _eats_per_chunk:
 			if not (list is PackedInt32Array):
@@ -209,6 +289,21 @@ func Build_and_remove_pendings():
 				_eat(list[n], fsp, list[n + 1])
 	_eats_per_chunk.resize(spawn_per_chunk.size())
 	_eats_per_chunk.fill(null)
+
+
+## Main thread, each tick: living bees, and how many the grown flowers can feed.
+func _count_population(fsp) -> void:
+	_bees = 0
+	for i in entity_count:
+		if active_alife_array[i] != 0 and alive_array[i] != 0:
+			_bees += 1
+	var flowers := 0
+	if fsp != null:
+		for k in fsp.entity_count:
+			if fsp.active_alife_array[k] == 1 and fsp.alive_array[k] != 0 \
+					and fsp.current_life_state[k] >= flower_min_stage:
+				flowers += 1
+	_room = float(flowers) / maxf(flowers_per_bee, 1)
 
 
 ## Bee i eats some of flower k and pollinates it (if it's still waiting for pollen).

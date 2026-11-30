@@ -7,7 +7,6 @@
 [ext_resource type="PackedScene" uid="uid://fhyxgh24pgus" path="res://Simulationv0.4/Machine/start_button.tscn" id="2_y6c3s"]
 [ext_resource type="PackedScene" uid="uid://bcgucsk1xjnrv" path="res://Simulationv0.4/Machine/machine_shop.tscn" id="3_fyipi"]
 [ext_resource type="Texture2D" uid="uid://ohxtmwp66oew" path="res://assets/assets kyun/ground_texture128.png" id="3_td04e"]
-[ext_resource type="PackedScene" uid="uid://ddwid8hp5y3wg" path="res://Simulationv0.4/world/main_planet.tscn" id="3_y6c3s"]
 [ext_resource type="Texture2D" uid="uid://dtlvyieaet2kt" path="res://assets/assets kyun/texture_metal_1.png" id="5_pd00e"]
 [ext_resource type="PackedScene" uid="uid://dpnjd2pbf0wlc" path="res://Simulationv0.4/Machine/computer_settings.tscn" id="5_u5peu"]
 [ext_resource type="Script" uid="uid://bv00h7u1xtx16" path="res://Simulationv0.4/Machine/label_3d_input.gd" id="6_2s78a"]
@@ -326,9 +325,10 @@ transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 148.
 follow_view = false
 follow_tilt = false
 
-[node name="start_button" parent="new_ship" unique_id=1408444992 instance=ExtResource("2_y6c3s")]
+[node name="start_button" parent="new_ship" unique_id=1408444992 node_paths=PackedStringArray("ship") instance=ExtResource("2_y6c3s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5762787e-07, 0.5580349, -8.485916)
-next_scene = ExtResource("3_y6c3s")
+next_scene = "uid://ddwid8hp5y3wg"
+ship = NodePath("..")
 follow_view = false
 follow_tilt = false
 

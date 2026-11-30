@@ -1481,6 +1481,7 @@ func spawn_and_control(sname := "", at := Vector3.INF) -> int:
 		sp.current_energy_array[i] = sp.max_energy * 0.8
 	if "floor_y" in sp and i < sp.floor_y.size():
 		sp.floor_y[i] = at.y                     # walkers (cat): start on this floor, not ground_y
+	SceneMemory.apply_player(sp, i, _local_peer())   # its stats from the last scene (travel)
 
 	take_control(sp, i)
 	if spawn_zoom > 0.0:

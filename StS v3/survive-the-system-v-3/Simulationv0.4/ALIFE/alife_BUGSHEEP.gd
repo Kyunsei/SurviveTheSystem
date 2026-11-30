@@ -164,8 +164,8 @@ func _init() -> void:
 
 	#Sounds: placeholders (the cat's hurt sounds), put the sheep's own here
 	sounds = {
-		"hurt": [preload("uid://wp1bgspn5uuf")],
-		"alert": [preload("uid://wp1bgspn5uuf")]
+		"hurt": [preload("uid://bws3k63a2qecr"), preload("uid://dd3jxf641av1k")],
+		"alert": [preload("uid://bws3k63a2qecr"), preload("uid://dd3jxf641av1k")]
 	}
 	sound_volumes = {"hurt": -6}
 	hurt_min_drop = 1.0

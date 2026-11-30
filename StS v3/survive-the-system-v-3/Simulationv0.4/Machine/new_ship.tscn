@@ -5,6 +5,7 @@
 [ext_resource type="Material" uid="uid://b8f7aa5k2jk3w" path="res://World/spaceship/glass.tres" id="2_ugwbu"]
 [ext_resource type="Script" uid="uid://bv00h7u1xtx16" path="res://Simulationv0.4/Machine/label_3d_input.gd" id="4_efb1q"]
 [ext_resource type="PackedScene" uid="uid://bcgucsk1xjnrv" path="res://Simulationv0.4/Machine/machine_shop.tscn" id="5_5tkjq"]
+[ext_resource type="Script" uid="uid://uf8c3cna17u1" path="res://Simulationv0.4/Object/shopItem.gd" id="6_1fbfh"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cfhjn"]
 
@@ -496,6 +497,42 @@ shadow_mesh = SubResource("ArrayMesh_websr")
 [sub_resource type="QuadMesh" id="QuadMesh_ugwbu"]
 size = Vector2(6, 3.5)
 
+[sub_resource type="Resource" id="Resource_ktuqj"]
+script = ExtResource("6_1fbfh")
+species = "CAT_RATION"
+price = 10
+metadata/_custom_type_script = "uid://uf8c3cna17u1"
+
+[sub_resource type="Resource" id="Resource_jdhn5"]
+script = ExtResource("6_1fbfh")
+species = "VACUUM"
+price = 50
+metadata/_custom_type_script = "uid://uf8c3cna17u1"
+
+[sub_resource type="Resource" id="Resource_ti6kc"]
+script = ExtResource("6_1fbfh")
+species = "GOLD_VACUUM"
+price = 1000
+metadata/_custom_type_script = "uid://uf8c3cna17u1"
+
+[sub_resource type="Resource" id="Resource_jetiu"]
+script = ExtResource("6_1fbfh")
+species = "VOID_VACUUM"
+price = 2000
+metadata/_custom_type_script = "uid://uf8c3cna17u1"
+
+[sub_resource type="Resource" id="Resource_bdjmg"]
+script = ExtResource("6_1fbfh")
+species = "POWER_FRUIT"
+price = 500
+metadata/_custom_type_script = "uid://uf8c3cna17u1"
+
+[sub_resource type="Resource" id="Resource_6mgce"]
+script = ExtResource("6_1fbfh")
+species = "CLAWS"
+price = 200
+metadata/_custom_type_script = "uid://uf8c3cna17u1"
+
 [node name="new_ship" type="Node3D" unique_id=761211231]
 script = ExtResource("1_5tkjq")
 
@@ -657,39 +694,7 @@ text = "Bring Bioressource
  to the collector Downstair!"
 horizontal_alignment = 0
 
-[node name="machine_shop" parent="." unique_id=1575499750 groups=["navmesh_source"] instance=ExtResource("5_5tkjq")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.215692, 0.29529715, 8.408731)
-catalog = {
-"BUGSHEEP": 10,
-"CAT_RATION": 10,
-"CLAWS": 0,
-"GOLD_VACUUM": 0,
-"POWER_FRUIT": 0,
-"SEEDBAG": 10,
-"VACUUM": 50,
-"VOID_VACUUM": 0
-}
-credits_per_biomass = null
-close_distance_margin = null
-spawn_in_hands = null
-spawn_distance = null
-spawn_spread = null
-icon_size = null
-icons = null
-follow_tilt = null
-tilt_scale = null
-flat_zone_size = null
-flat_zone_center = null
-flat_zone_margin = null
-outside_anchor = null
-anchor_transition = null
-show_flat_zone = null
-bend_agents = null
-bend_agents_above = null
-energy = null
-max_energy = null
-consumption = null
-energy_per_biomass = null
-start_running = null
-label_height = null
-net_sync_interval = null
+[node name="machine_shop2" parent="." unique_id=159125158 groups=["navmesh_source"] instance=ExtResource("5_5tkjq")]
+transform = Transform3D(0.9986952, 0, 0.051067352, 0, 1, 0, -0.051067352, 0, 0.9986952, -5.215692, 0.29529715, 8.408731)
+items = Array[ExtResource("6_1fbfh")]([SubResource("Resource_ktuqj"), SubResource("Resource_jdhn5"), SubResource("Resource_ti6kc"), SubResource("Resource_jetiu"), SubResource("Resource_bdjmg"), SubResource("Resource_6mgce")])
+follow_tilt = false

@@ -1,0 +1,50 @@
+[gd_scene format=3 uid="uid://cfclneaiqoop4"]
+
+[ext_resource type="Script" uid="uid://cu7o7y4fmbmpq" path="res://Simulationv0.4/Machine/collector_button.gd" id="1_u2m1f"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_s3pbf"]
+albedo_color = Color(1, 0.047058824, 0.078431375, 1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_f1d45"]
+material = SubResource("StandardMaterial3D_s3pbf")
+top_radius = 0.2
+bottom_radius = 0.2
+height = 0.1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wn1ha"]
+albedo_color = Color(1, 0, 0, 1)
+
+[sub_resource type="PrismMesh" id="PrismMesh_evrfp"]
+material = SubResource("StandardMaterial3D_wn1ha")
+size = Vector3(0.8, 0.8, 0.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_pwunc"]
+size = Vector3(0.9, 0.05, 0.11)
+
+[node name="collector_button" type="Node3D" unique_id=1423835518 node_paths=PackedStringArray("up_point")]
+script = ExtResource("1_u2m1f")
+up_point = NodePath("Node3D")
+up_speed = 2.0
+
+[node name="Button" type="MeshInstance3D" parent="." unique_id=431885664]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0.22066712, 0)
+mesh = SubResource("CylinderMesh_f1d45")
+
+[node name="warning" type="MeshInstance3D" parent="." unique_id=1106724672]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2206671, 0)
+mesh = SubResource("PrismMesh_evrfp")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="warning" unique_id=174373148]
+transform = Transform3D(0.49999997, -0.86602545, 0, 0.86602545, 0.49999997, 0, 0, 0, 1, -0.2, 0, 0)
+mesh = SubResource("BoxMesh_pwunc")
+
+[node name="MeshInstance3D2" type="MeshInstance3D" parent="warning" unique_id=212975720]
+transform = Transform3D(0.5, 0.86602545, 0, -0.86602545, 0.5, 0, 0, 0, 1, 0.20000002, 0, 0)
+mesh = SubResource("BoxMesh_pwunc")
+
+[node name="MeshInstance3D3" type="MeshInstance3D" parent="warning" unique_id=334935397]
+transform = Transform3D(1, -2.9802322e-08, 0, 2.9802322e-08, 1, 0, 0, 0, 1, 1.4901161e-08, -0.39999998, 0)
+mesh = SubResource("BoxMesh_pwunc")
+
+[node name="Node3D" type="Node3D" parent="." unique_id=736791570]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.4684823)

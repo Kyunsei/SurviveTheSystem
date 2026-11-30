@@ -21,12 +21,12 @@ size = Vector3(7.893799, 0.5576172, 7.9750977)
 [node name="TP_machine" type="Node3D" unique_id=45674601]
 script = ExtResource("1_buic3")
 machine_name = "Teleport"
-interact_range = 4.0
+interact_range = 5.0
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=2063132479 groups=["navmesh_source"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.53730845, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.16926122, 0)
 mesh = SubResource("CylinderMesh_7gfue")
 
 [node name="MeshInstance3D2" type="MeshInstance3D" parent="." unique_id=1146053313 groups=["navmesh_source"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.020629883, 0.2211914, -0.01977539)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.020629883, -0.48537827, -0.01977539)
 mesh = SubResource("BoxMesh_eg1w5")

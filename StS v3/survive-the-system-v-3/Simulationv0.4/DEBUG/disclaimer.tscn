@@ -22,7 +22,7 @@ offset_top = 14.0
 offset_right = 427.0
 offset_bottom = 59.0
 theme_override_font_sizes/font_size = 32
-text = "DIsclaimer"
+text = "Disclaimer"
 
 [node name="Label2" type="Label" parent="." unique_id=186207012]
 layout_mode = 0

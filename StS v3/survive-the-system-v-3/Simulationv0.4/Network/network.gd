@@ -19,7 +19,7 @@ signal player_left(peer_id: int)
 const DEFAULT_PORT := 7777
 const MAX_CLIENTS := 8
 const CHANNELS := 2                           # 0: reliable messages + inputs, 1: snapshots
-const PROTOCOL := 7                           # bump when messages change: old clients are refused
+const PROTOCOL := 8                           # bump when messages change: old clients are refused
 
 ## peer_id -> {"name": String, "slot": int (pilot slot on the host, -1 = none)}
 var players := {}
@@ -174,6 +174,7 @@ func say_hello() -> void:
 func change_scene(path: String) -> void:
 	if is_client():
 		return                                # only the host decides
+	SceneMemory.before_leave(get_tree())      # this world, the players' stats, the collector
 	if is_host():
 		_change_scene.rpc(path)
 		for id in players:
@@ -231,22 +232,47 @@ func _snapshot(bytes: PackedByteArray) -> void:
 
 
 ## Host -> one client: open a dialogue with NPC `index` of `species_name`.
-## The NpcData is found by its file path, else by its display name among the NpcSpots of
-## the client's scene (both machines run the same scene).
+## The host sends the conversation itself (name, the lines to show, voice settings), so
+## every NPC shows its own text, wherever its NpcData lives (a .tres file or inside a scene).
+## Portrait / voice: by file path when they are files (else none on the client).
 @rpc("authority", "call_remote", "reliable")
-func _open_dialogue(species_name: String, index: int, data_path: String, display_name: String,
-		first: bool) -> void:
-	var data: NpcData = null
-	if data_path != "" and not data_path.contains("::") and ResourceLoader.exists(data_path):
-		data = load(data_path) as NpcData
-	if data == null:
-		data = _find_npc_data(get_tree().root, display_name)
+func _open_dialogue(species_name: String, index: int, info: Dictionary) -> void:
 	var box := get_node_or_null("/root/DialogueBox")
-	if data == null or box == null:
-		push_warning("Network: can't show the dialogue of %s (no NpcData / DialogueBox)" % display_name)
+	if box == null:
+		push_warning("Network: no DialogueBox autoload: can't show %s's dialogue" % info.get("name", "?"))
 		_dialogue_closed.rpc_id(1, species_name, index)
 		return
-	box.start(data, first, func(): _dialogue_closed.rpc_id(1, species_name, index))
+	var data := NpcData.new()
+	data.display_name = info.get("name", "Stranger")
+	data.first_lines = PackedStringArray(info.get("lines", []))
+	data.repeat_lines = PackedStringArray()
+	data.portrait = _load_path(info.get("portrait", "")) as Texture2D
+	data.voice = _load_path(info.get("voice", "")) as AudioStream
+	data.voice_pitch = info.get("pitch", 1.0)
+	data.voice_volume_db = info.get("volume", 0.0)
+	box.start(data, true, func(): _dialogue_closed.rpc_id(1, species_name, index))
+
+
+## A resource by file path ("" or a resource inside a scene "...::...": null).
+func _load_path(path: String) -> Resource:
+	if path == "" or path.contains("::") or not ResourceLoader.exists(path):
+		return null
+	return load(path)
+
+
+## What a client needs to show NPC data's conversation: name, the lines for this time
+## (first meeting: first_lines, else repeat_lines when it has some), portrait and voice.
+func _dialogue_info(data: NpcData, first: bool) -> Dictionary:
+	var lines: PackedStringArray = data.first_lines \
+			if (first or data.repeat_lines.is_empty()) else data.repeat_lines
+	return {
+		"name": data.display_name,
+		"lines": Array(lines),
+		"portrait": data.portrait.resource_path if data.portrait != null else "",
+		"voice": data.voice.resource_path if data.voice != null else "",
+		"pitch": data.voice_pitch,
+		"volume": data.voice_volume_db,
+	}
 
 
 ## Client -> host: the dialogue is closed, the NPC can walk again.
@@ -268,16 +294,6 @@ func _close_dialogue() -> void:
 		box.close()                           # its callback tells the host, which ignores it
 
 
-func _find_npc_data(n: Node, display_name: String) -> NpcData:
-	if "npc_data" in n and n.npc_data is NpcData and n.npc_data.display_name == display_name:
-		return n.npc_data
-	for c in n.get_children():
-		var d := _find_npc_data(c, display_name)
-		if d != null:
-			return d
-	return null
-
-
 # --- Called by NetSession ---------------------------------------------------------------------
 
 ## Host: tells a client which pilot is its own (slot -1 = none, e.g. it died).
@@ -293,8 +309,7 @@ func assign(peer_id: int, slot: int, species_name := "", index := -1, actions :=
 func open_remote_dialogue(peer_id: int, species_name: String, index: int, data: NpcData,
 		first: bool) -> void:
 	if is_host():
-		_open_dialogue.rpc_id(peer_id, species_name, index, data.resource_path,
-				data.display_name, first)
+		_open_dialogue.rpc_id(peer_id, species_name, index, _dialogue_info(data, first))
 
 
 ## Host: ends the dialogue on a remote player's screen.

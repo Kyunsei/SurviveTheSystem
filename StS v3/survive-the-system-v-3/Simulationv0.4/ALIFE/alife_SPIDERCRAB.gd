@@ -7,8 +7,10 @@ class_name ALIFE_SPIDERCRAB
 ##   1 APPROACH  follow the prey's scent field, then walk toward the best prey in sight
 ##   2 CHARGE    prey within strike_range: stop and aim for charge_time (the "tell")
 ##   3 DASH      rush in a straight line, direction LOCKED when the charge ends.
-##               Any prey within catch_radius during the dash is eaten.
+##               The first living prey within catch_radius takes dash_damage (armour
+##               counts) and the dash ends. Killed: it becomes a corpse to eat.
 ##               -> prey that moves sideways at the right moment is missed
+## Corpses come first: one within corpse_sight is walked to and eaten (no charge, no dash).
 ##   4 RECOVER   out of breath for recover_time, then back to APPROACH
 ##
 ## Prey: several species, each with an affinity (1 = favourite). The scent fields are
@@ -45,15 +47,19 @@ var lose_range := 15.0                    # aborts the charge if the prey gets t
 var charge_time := 0.5                    # the "tell": REAL seconds standing still before dashing
 										  # (always 0.5 s on the clock, even when the game freezes)
 var dash_speed := 100.0                   # units / s
-var dash_distance := 20.0                 # straight-line length of the dash
-var catch_radius := 0.9                   # how close a prey must be during the dash to be eaten
+var dash_distance := 16.0                 # straight-line length of the dash
+var catch_radius := 2                   # how close a prey must be during the dash to be hit
+var dash_damage := 50.0                   # health a dash takes from the prey it hits
 var recover_time := 1.0                   # seconds out of breath after a dash (hit or miss)
-var hunt_corpses := true                  # dead prey can be targeted, charged and eaten too
+var hunt_corpses := true                  # corpses are eaten (walked to, no dash; first choice)
+var corpse_sight := 15.0                  # sees a corpse this far (world units)
+var eat_range := 1.2                      # eats a corpse this close
 var hunt_eggs := false                    # eggs (life cycle 0) can be targeted and eaten
 var hunt_start_energy := 1500.0           # IDLE -> hunting when energy drops below this
 #EAT 10 sheep = 60 (tny), 160(big) *10
 var hunt_stop_energy := 2100.0            # hunting -> IDLE once energy reaches this
-var corpse_affinity := 0.8                # 0..1: how attractive a corpse is vs a living prey
+var corpse_affinity := 0.8                # (unused now: corpses always come first)
+var _hits_per_chunk: Array = []           # per chunk: [prey species id, prey index, crab index, ...]
 
 #SOUNDS: "charge" when a crab starts its tell, "dash" when it rushes (AI and player crabs).
 # Found on the main thread by comparing current_action with last tick's (Build_and_remove_pendings)
@@ -202,6 +208,7 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 		return #NEED At least one update before somme function
 	var local_pending_spawn_id : PackedInt32Array
 	var local_pending_remove_id: PackedInt32Array
+	var hits := PackedInt32Array()              # dash hits, applied on the main thread
 
 	var step := dt * sim_speed                  # simulated time: metabolism only
 	var now: float = alifemanager.sim_manager.real_time   # real time: the charge only
@@ -258,6 +265,8 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 	var view_r2 := view_radius*view_radius
 	var sep_r2 := separation_radius*separation_radius
 	var catch_r2 := catch_radius * catch_radius
+	var eat_r2 := eat_range * eat_range
+	var corpse_rings := ceili(corpse_sight / maxf(grid_cell_size.x, 0.001)) + 1
 
 	for i in range(start, end):
 		# Only crabs standing in the world (held = 2 / flying = 4 are moved elsewhere)
@@ -307,19 +316,40 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 		if pl != null:
 			state = Hunt.IDLE                        # a player crab: no AI hunt (see below)
 		var override_v := false             # CHARGE / DASH / RECOVER set the velocity directly
+		var prey_here_skip := false         # APPROACH: busy with a corpse
 		var forced_v := Vector3.ZERO
 
 	#--------MOVE & AI
 		if state != Hunt.IDLE:
 			match state:
 				Hunt.APPROACH:
-					# Prey in my field cell? Then look for one; otherwise follow the mixed scent
 					var found_food := false              # a scent to follow or a prey in sight
+					# A corpse in sight comes first: walk there and eat it (no dash)
+					var corpse := Vector4(0, 0, 0, -1)
+					if hunt_corpses:
+						for k in preys.size():
+							var fc := _nearest_prey(p, global_i, preys[k], corpse_rings, 2)
+							if fc.w >= 0.0 and (corpse.w < 0.0 or Vector3(fc.x, fc.y, fc.z).length_squared() \
+									< Vector3(corpse.x, corpse.y, corpse.z).length_squared()):
+								corpse = fc
+					var to_corpse := Vector3(corpse.x, 0.0, corpse.z)
+					if corpse.w >= 0.0 and to_corpse.length() <= corpse_sight:
+						found_food = true
+						if to_corpse.length_squared() <= eat_r2:
+							_energy += _eat_corpse(int(corpse.w), offs)
+							override_v = true
+							forced_v = v * keep_charge   # stops to eat
+						elif to_corpse.length_squared() > 1e-6:
+							steer += (to_corpse.normalized() * max_speed - v) * w_seek
+						prey_here_skip = true
+					# Prey in my field cell? Then look for one; otherwise follow the mixed scent
 					var prey_here := 0.0
 					for k in preys.size():
 						for fid in prey_fields[k]:
 							prey_here += preys[k].field_now(fid)[c]
-					if prey_here < 1.0:
+					if prey_here_skip:
+						pass                             # eating / going to a corpse
+					elif prey_here < 1.0:
 						var g := Vector3.ZERO
 						for k in preys.size():
 							var gk := Vector3.ZERO
@@ -369,11 +399,10 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 				Hunt.DASH:
 					override_v = true
 					forced_v = hunt_dir[i] * dash_speed
-					# Anything edible within reach is caught
-					var gained := _try_catch(p, global_i, preys, offs, catch_r2)
+					# The first living prey within reach is hit (damage on the main thread)
+					var hit := _try_hit(p, global_i, preys, offs, catch_r2, i, hits)
 					hunt_timer[i] -= delta
-					if gained > 0.0 or hunt_timer[i] <= 0.0:
-						_energy += gained
+					if hit or hunt_timer[i] <= 0.0:
 						current_action[i] = Hunt.RECOVER            # hit or miss: out of breath
 						hunt_timer[i] = recover_time
 						hunt_target[i] = -1
@@ -463,10 +492,8 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 			new_v = forced_v                       # charge / dash / recover: no steering, no speed cap
 		if pl != null and strike_ok:
 			# Player-controlled: walking, or its charge / dash / recover (ATTACK)
-			var gained := [0.0]
 			new_v = _player_velocity(pl, i, p, fl, delta, keep_charge, keep_recover,
-					now, preys, offs, catch_r2, gained)
-			_energy += gained[0]
+					now, preys, offs, catch_r2, hits)
 		elif pl != null:
 			new_v = control_velocity(pl, i, p, fl, delta)
 
@@ -496,6 +523,8 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 
 	spawn_per_chunk[local_id] = local_pending_spawn_id
 	remove_per_chunk[local_id] = local_pending_remove_id
+	if local_id < _hits_per_chunk.size():
+		_hits_per_chunk[local_id] = hits
 
 
 # --- Hunt helpers ----------------------------------------------------------------
@@ -523,7 +552,7 @@ func _best_prey(p: Vector3, me: int, preys: Array[ALIFE], aff: PackedFloat32Arra
 	var rings := ceili(strike_range / maxf(alifemanager.cell_size.x, 0.001)) + 1
 	rings = maxi(rings, 4)
 	for k in preys.size():
-		var found := _nearest_prey(p, me, preys[k], rings)
+		var found := _nearest_prey(p, me, preys[k], rings, 1)   # living ones: the dash
 		if int(found.w) < 0:
 			continue
 		var score := Vector3(found.x, found.y, found.z).length() / maxf(aff[k], 0.001)
@@ -537,7 +566,8 @@ func _best_prey(p: Vector3, me: int, preys: Array[ALIFE], aff: PackedFloat32Arra
 ## (a corpse counts as farther away: distance / corpse_affinity).
 ## Ring search on the contact grid, wrap-aware, stops early once nothing closer can exist.
 ## Returns Vector4(dx, dy, dz, global_id), id = -1 if none.
-func _nearest_prey(p: Vector3, me: int, prey_sp: ALIFE, max_rings: int) -> Vector4:
+## only: 0 = living and corpses, 1 = living only, 2 = corpses only (with biomass left).
+func _nearest_prey(p: Vector3, me: int, prey_sp: ALIFE, max_rings: int, only := 0) -> Vector4:
 	var am := alifemanager
 	var W: int = am.GRID_W
 	var H: int = am.GRID_H
@@ -596,6 +626,8 @@ func _nearest_prey(p: Vector3, me: int, prey_sp: ALIFE, max_rings: int) -> Vecto
 						if skip_eggs and life[local] == 0:
 							continue                       # eggs aren't food
 						var dead := alive[local] == 0
+						if (only == 1 and dead) or (only == 2 and not dead):
+							continue
 						if dead and (not hunt_corpses or prey_sp.current_biomass[local] <= 0.0):
 							continue                       # not hunted, or already eaten
 						var d: Vector3 = sorted_pos[k] - p
@@ -629,24 +661,67 @@ func _delta_to(target: int, p: Vector3, offs: PackedInt32Array, ws: Vector3,
 	return d
 
 
-## During the dash: eat the closest prey (or corpse) within catch radius. Returns the energy gained.
-func _try_catch(p: Vector3, me: int, preys: Array[ALIFE], offs: PackedInt32Array,
-		catch_r2: float) -> float:
+## During the dash: the closest LIVING prey within catch radius is hit. Its damage is
+## applied on the main thread (_apply_hits): [prey species id, prey index, crab index] go
+## into hits. Returns true if something was hit (the dash ends).
+func _try_hit(p: Vector3, me: int, preys: Array[ALIFE], offs: PackedInt32Array,
+		catch_r2: float, crab: int, hits: PackedInt32Array) -> bool:
 	for k in preys.size():
-		var found := _nearest_prey(p, me, preys[k], 1)
+		var found := _nearest_prey(p, me, preys[k], 1, 1)
 		var prey := int(found.w)
 		if prey < 0 or Vector3(found.x, found.y, found.z).length_squared() > catch_r2:
 			continue
 		var s := offs.bsearch(prey, false) - 1
-		var local := prey - offs[s]
-		var sp_o = alifemanager.species_array[s]
-		if sp_o.active_alife_array[local] != 0 and sp_o.current_biomass[local] > 0.0:
-			# in the world, carried or thrown: all catchable (a carried one dies in the hands)
-			sp_o.alive_array[local] = 0              # living: killed / corpse: stays dead
-			var gained: float = sp_o.current_biomass[local]
-			sp_o.current_biomass[local] = 0          # eaten: its species removes it
-			return gained
-	return 0.0
+		hits.append(s)
+		hits.append(prey - offs[s])
+		hits.append(crab)
+		return true
+	return false
+
+
+## Eats a corpse (global id): all its biomass -> energy; its species removes it.
+func _eat_corpse(id: int, offs: PackedInt32Array) -> float:
+	var s := offs.bsearch(id, false) - 1
+	var local := id - offs[s]
+	var sp_o = alifemanager.species_array[s]
+	if sp_o.active_alife_array[local] == 0 or sp_o.alive_array[local] != 0:
+		return 0.0
+	var gained: float = maxf(sp_o.current_biomass[local], 0.0)
+	sp_o.current_biomass[local] = 0                # eaten: its species removes it
+	return gained
+
+
+## Main thread: the dash hits of last tick. dash_damage minus the prey's armour; nothing
+## through the armour: it just shakes. Health at 0: dead (a corpse, to be eaten).
+func _apply_hits() -> void:
+	for list in _hits_per_chunk:
+		if not (list is PackedInt32Array):
+			continue
+		for n in range(0, list.size() - 2, 3):
+			var s: int = list[n]
+			var j: int = list[n + 1]
+			var crab: int = list[n + 2]
+			if s >= alifemanager.species_array.size():
+				continue
+			var vsp = alifemanager.species_array[s]
+			if j >= vsp.entity_count or vsp.active_alife_array[j] == 0 or vsp.alive_array[j] == 0:
+				continue
+			var taken := dash_damage
+			if "damage_reduction" in vsp:
+				taken = maxf(dash_damage - vsp.damage_reduction, 0.0)
+			if taken <= 0.0:
+				vsp.shake(j)
+				vsp.on_blocked(j, self, crab)
+				continue
+			var before: float = vsp.current_health[j]
+			vsp.current_health[j] = maxf(before - taken, 0.0)
+			DamageEffects.hit(vsp, j, before - vsp.current_health[j])
+			SoundManager.play("hurt", [vsp], vsp.position_array[j])
+			vsp.on_damaged(j, self, crab)
+			if vsp.current_health[j] <= 0.0:
+				vsp.alive_array[j] = 0            # a corpse now: the crab comes back to eat it
+	_hits_per_chunk.resize(spawn_per_chunk.size())
+	_hits_per_chunk.fill(null)
 
 
 ## Same as every species (ALIFE.Build_New_Life fills ALL the per-agent arrays,
@@ -672,6 +747,7 @@ func Build_New_Life(pos: Vector3, e: float = seed_energy, lc := 0, col := Color(
 ## Main thread (SoundManager is a node); the host sends the sounds to the other players.
 func Build_and_remove_pendings():
 	super()
+	_apply_hits()
 	if last_action.size() < entity_count:
 		last_action.resize(entity_count)
 	for i in entity_count:
@@ -686,10 +762,10 @@ func Build_and_remove_pendings():
 
 
 ## Velocity of a player crab for this tick: walking, or its charge / dash / recover.
-## Worker thread: only this crab's arrays are written. Energy caught -> gained[0].
+## Worker thread: only this crab's arrays are written. A dash hit goes into hits.
 func _player_velocity(pl: Pilot, i: int, p: Vector3, fl: float, delta: float,
 		keep_charge: float, keep_recover: float, now: float, preys: Array[ALIFE],
-		offs: PackedInt32Array, catch_r2: float, gained: Array) -> Vector3:
+		offs: PackedInt32Array, catch_r2: float, hits: PackedInt32Array) -> Vector3:
 	var v: Vector3 = current_velocity[i]
 	var out: Vector3
 	match current_action[i]:
@@ -701,10 +777,9 @@ func _player_velocity(pl: Pilot, i: int, p: Vector3, fl: float, delta: float,
 				hunt_timer[i] = dash_distance / maxf(dash_speed, 0.01)
 		Hunt.DASH:
 			out = hunt_dir[i] * dash_speed
-			var g := _try_catch(p, i + offs[species_id], preys, offs, catch_r2)
+			var hit := _try_hit(p, i + offs[species_id], preys, offs, catch_r2, i, hits)
 			hunt_timer[i] -= delta
-			if g > 0.0 or hunt_timer[i] <= 0.0:
-				gained[0] = g
+			if hit or hunt_timer[i] <= 0.0:
 				current_action[i] = Hunt.RECOVER     # hit or miss: out of breath
 				hunt_timer[i] = recover_time
 		Hunt.RECOVER:

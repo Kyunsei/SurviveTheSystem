@@ -68,7 +68,7 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 	var photo_rate := 1.0
 	var opt := float(photo_optimal_value)
 	var inv_2w2 :float= 1.0 / (2.0 * photo_optimal_width * photo_optimal_width)
-	var feed_below := FEED_BELOW
+	var feed_below := FEED_BELOW * sim_speed
 	var decay := 0.1 * step                      # corpse biomass lost per tick
 	var upkeep := UPKEEP * step                  # energy lost per tick
 	var dup_at := seed_energy * 1.5

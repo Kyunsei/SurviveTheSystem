@@ -47,6 +47,50 @@ var wrap_z := false
 var world_size := Vector2.ZERO          # x, z
 
 
+## MOVING BOXES (lifts, platforms...): solid boxes that move after the bake. Every lookup
+## (floor_at, solid_top_under, ceiling_at, body_blocked, so move() too) also sees them: agents
+## stand on their top, ride them up and down, and are blocked by their sides.
+## 7 floats per box, world space, axis aligned: min x, min z, max x, max z, bottom, top,
+## step: how much higher than max_step_up agents can walk straight onto its top (a box up to
+## max_step_up + step above the feet is climbed onto, not a wall).
+## Replaced as a whole (set_movers), between ticks: safe for the worker threads.
+## Keep the moving object OUT of the navigation mesh bake, or its old place stays solid too.
+var movers := PackedFloat32Array()
+var _mover_boxes := {}                  # id -> PackedFloat32Array(6) (main thread only)
+
+
+## Sets (or moves) box `id`. Empty size: removes it. Main thread, between ticks.
+## step: extra height its top can be walked onto from (see above).
+func set_mover(id, box: AABB, step := 0.0) -> void:
+	if box.size == Vector3.ZERO:
+		_mover_boxes.erase(id)
+	else:
+		_mover_boxes[id] = PackedFloat32Array([box.position.x, box.position.z,
+				box.end.x, box.end.z, box.position.y, box.end.y, step])
+	var all := PackedFloat32Array()
+	for k in _mover_boxes:
+		all.append_array(_mover_boxes[k])
+	movers = all                            # one assignment: readers see old or new, never half
+
+
+## MOVING GRIDS: another HeightGrid (the shape of a moving object, baked from its own
+## navigation mesh source) placed at an offset from where it was baked. Every lookup also
+## reads it there: its floors, ramps, walls and roof move with the object.
+## [grid, offset] pairs, replaced as a whole (set_sub_grid), between ticks.
+var sub_grids: Array = []
+var _sub_grid_map := {}                 # id -> [grid, offset] (main thread only)
+
+
+## Places grid g (null: removes it) at `offset` from where it was baked. Main thread.
+func set_sub_grid(id, g: HeightGrid, offset: Vector3) -> void:
+	if g == null:
+		_sub_grid_map.erase(id)
+	else:
+		g.outside_is_ground = false             # outside its area: nothing (the world has ground)
+		_sub_grid_map[id] = [g, offset]
+	sub_grids = _sub_grid_map.values()      # one assignment: readers see old or new
+
+
 ## Settings the grid was built with (NavWorld checks them: a different value = rebake).
 var bake_settings := {}
 
@@ -91,6 +135,25 @@ func _base(x: float, z: float) -> int:
 ## geometry (between a step above the feet and its head).
 ## `ah`: this agent's body height (-1 = agent_height). Species of different sizes pass it.
 func body_blocked(x: float, z: float, feet: float, ah: float = -1.0) -> bool:
+	for sg in sub_grids:
+		var g: HeightGrid = sg[0]
+		var off: Vector3 = sg[1]
+		if g._cell(x - off.x, z - off.z) >= 0 \
+				and g._static_body_blocked(x - off.x, z - off.z, feet - off.y, ah):
+			return true                          # inside the moving object's walls
+	if not movers.is_empty():
+		var lo_b := feet + body_margin
+		var hi_b := feet + (agent_height if ah <= 0.0 else ah) - 0.01
+		var m := movers
+		for o in range(0, m.size(), 7):
+			if x >= m[o] and x <= m[o + 2] and z >= m[o + 1] and z <= m[o + 3] \
+					and m[o + 4] < hi_b and m[o + 5] > lo_b \
+					and m[o + 5] > feet + max_step_up + m[o + 6]:
+				return true                      # inside a moving box (too high to climb onto)
+	return _static_body_blocked(x, z, feet, ah)
+
+
+func _static_body_blocked(x: float, z: float, feet: float, ah: float = -1.0) -> bool:
 	if blocks.is_empty():
 		return false
 	var c := _cell(x, z)
@@ -113,6 +176,27 @@ func body_blocked(x: float, z: float, feet: float, ah: float = -1.0) -> bool:
 ## The floor under feet at height y: the highest floor at most max_step_up above them.
 ## NAN: none (outside, a wall, or only floors too high to step onto).
 func floor_at(x: float, z: float, y: float) -> float:
+	var h := _static_floor_at(x, z, y)
+	for sg in sub_grids:
+		var g: HeightGrid = sg[0]
+		var off: Vector3 = sg[1]
+		if g._cell(x - off.x, z - off.z) < 0:
+			continue
+		var hs := g._static_floor_at(x - off.x, z - off.z, y - off.y)
+		if not is_nan(hs) and (is_nan(h) or hs + off.y > h):
+			h = hs + off.y                       # a floor of the moving object
+	if movers.is_empty():
+		return h
+	var m := movers
+	for o in range(0, m.size(), 7):
+		if x >= m[o] and x <= m[o + 2] and z >= m[o + 1] and z <= m[o + 3]:
+			var top := m[o + 5]
+			if top <= y + max_step_up + m[o + 6] and (is_nan(h) or top > h):
+				h = top                          # standing on a moving box
+	return h
+
+
+func _static_floor_at(x: float, z: float, y: float) -> float:
 	var b := _base(x, z)
 	if b < 0:
 		# Outside the grid: the flat ground (if within a step of the feet), else void
@@ -133,6 +217,22 @@ func floor_at(x: float, z: float, y: float) -> float:
 ## them), -INF if none. Lets agents land and stand on solid tops that aren't floors (the
 ## steep edge of a hull, a thin wall's top) instead of going through them.
 func solid_top_under(x: float, z: float, feet: float) -> float:
+	var best := _static_solid_top_under(x, z, feet)
+	for sg in sub_grids:
+		var g: HeightGrid = sg[0]
+		var off: Vector3 = sg[1]
+		if g._cell(x - off.x, z - off.z) >= 0:
+			best = maxf(best, g._static_solid_top_under(x - off.x, z - off.z, feet - off.y) + off.y)
+	if not movers.is_empty():
+		var m := movers
+		for o in range(0, m.size(), 7):
+			if x >= m[o] and x <= m[o + 2] and z >= m[o + 1] and z <= m[o + 3] \
+					and m[o + 5] <= feet + max_step_up + m[o + 6]:
+				best = maxf(best, m[o + 5])      # lands on a moving box
+	return best
+
+
+func _static_solid_top_under(x: float, z: float, feet: float) -> float:
 	if blocks.is_empty():
 		return -INF
 	var c := _cell(x, z)
@@ -156,6 +256,23 @@ func solid_top_under(x: float, z: float, feet: float) -> float:
 ## above its body, minus agent_height. INF when nothing is above. Only what is ABOVE the
 ## agent counts: something under it never pushes it down.
 func ceiling_at(x: float, z: float, floor_h: float, ah: float = -1.0) -> float:
+	var ceil_y := _static_ceiling_at(x, z, floor_h, ah)
+	for sg in sub_grids:
+		var g: HeightGrid = sg[0]
+		var off: Vector3 = sg[1]
+		if g._cell(x - off.x, z - off.z) >= 0:
+			ceil_y = minf(ceil_y, g._static_ceiling_at(x - off.x, z - off.z, floor_h - off.y, ah) + off.y)
+	if not movers.is_empty():
+		var start := floor_h + body_margin
+		var m := movers
+		for o in range(0, m.size(), 7):
+			if x >= m[o] and x <= m[o + 2] and z >= m[o + 1] and z <= m[o + 3] \
+					and m[o + 5] > start:
+				ceil_y = minf(ceil_y, maxf(m[o + 4], start) - (agent_height if ah <= 0.0 else ah))
+	return ceil_y
+
+
+func _static_ceiling_at(x: float, z: float, floor_h: float, ah: float = -1.0) -> float:
 	var c := _cell(x, z)
 	if c < 0:
 		return INF

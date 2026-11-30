@@ -1353,6 +1353,37 @@ func _push_shake() -> void:
 	mat.set_shader_parameter("shake_strength", shake_strength)
 
 
+## Parts of agent i: other agents that belong to it and go with it when it's given or
+## sold whole (a tree's hanging fruits...). Array of [species, local index]. Default: none.
+## Override in a species that has some.
+func attached_parts(_i: int) -> Array:
+	return []
+
+
+## Biomass of agent i with all its parts (what a collector / shop gets for it).
+func biomass_with_parts(i: int) -> float:
+	var b := maxf(current_biomass[i], 0.0)
+	for part in attached_parts(i):
+		b += maxf(part[0].current_biomass[part[1]], 0.0)
+	return b
+
+
+## Removes agent i and all its parts (parts first: e.g. fruits would fall from a removed
+## tree). Out of any hands too. Main thread. Returns how many agents were removed.
+func remove_with_parts(i: int) -> int:
+	var n := 0
+	for part in attached_parts(i):
+		var psp = part[0]
+		var j: int = part[1]
+		if j < psp.entity_count and psp.active_alife_array[j] != 0:
+			alifemanager.unlink(psp, j)
+			psp.Remove_Life(j)
+			n += 1
+	alifemanager.unlink(self, i)
+	Remove_Life(i)
+	return n + 1
+
+
 func on_damaged(i:int, sp:ALIFE, local_id:int):
 	print("%s ID: %d interacted with %s ID: %d" %[sp.species_name, local_id, species_name, i])
 

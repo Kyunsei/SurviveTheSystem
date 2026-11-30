@@ -44,6 +44,10 @@ signal built(grid: HeightGrid)
 @export var only_controlled := false
 ## Off: agents are free again (flat ground, no walls). Can be switched while playing.
 @export var enabled := true
+## Off: this NavWorld only builds its grid and gives it to nobody: e.g. the shape of a
+## moving object (a lift's platform: see LiftButton.floor_nav). Use its own grid_file, and
+## turn ground_everywhere off for it.
+@export var assign_to_species := true
 
 @export_group("Height grid")
 ## Cell size (world units). Smaller = more precise edges, more memory, longer build.
@@ -245,6 +249,8 @@ func _assign() -> void:
 		grid.wrap_x = WorldWrap.mask.x > 0.0
 		grid.wrap_z = WorldWrap.mask.z > 0.0
 		grid.world_size = Vector2(WorldWrap.size.x, WorldWrap.size.z)
+	if not assign_to_species:
+		return                                 # a moving object's shape: used by a LiftButton
 	var walkers := {}
 	for sp in alifemanager.species_array:
 		var listed: bool = species_names.is_empty() or sp.species_name in species_names

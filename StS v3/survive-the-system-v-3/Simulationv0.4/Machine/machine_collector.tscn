@@ -50,13 +50,14 @@ size = Vector3(3.6, 0.6, 0.1)
 
 [node name="collector" type="Node3D" unique_id=496319087]
 script = ExtResource("1_nmnwv")
+outside_anchor = 1
 
-[node name="Collectormesh" type="MeshInstance3D" parent="." unique_id=1055898094 groups=["navmesh_source"]]
+[node name="Collectormesh" type="MeshInstance3D" parent="." unique_id=1055898094 groups=["navmesh_source2"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.27, 0)
 layers = 2
 mesh = SubResource("BoxMesh_kfdt6")
 
-[node name="Platform" type="MeshInstance3D" parent="." unique_id=673966283 groups=["navmesh_source"]]
+[node name="Platform" type="MeshInstance3D" parent="." unique_id=673966283 groups=["navmesh_source2"]]
 mesh = SubResource("BoxMesh_6jxyh")
 
 [node name="InsideMesh" type="MeshInstance3D" parent="." unique_id=80171174]

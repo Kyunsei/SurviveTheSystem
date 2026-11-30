@@ -99,13 +99,13 @@ func interact(agent_species, agent_index: int, held_species, held_index: int) ->
 		_add_credits(_peer_of(agent_species, agent_index), v, "a coin")
 		return true
 
-	# Anything else carried: sell it
+	# Anything else carried: sell it, with its parts (a tree's hanging fruits...)
 	if held_species != null:
-		var b: float = maxf(held_species.current_biomass[held_index], 0.0)
-		held_species.alifemanager.unlink(held_species, held_index)   # out of the hands first
-		held_species.Remove_Life(held_index)
+		var b: float = held_species.biomass_with_parts(held_index)
+		var sold_name: String = held_species.species_name
+		var n: int = held_species.remove_with_parts(held_index)   # out of the hands too
 		_add_credits(_peer_of(agent_species, agent_index), b * credits_per_biomass,
-				"%s (%.1f biomass)" % [held_species.species_name, b])
+				"%s%s (%.1f biomass)" % [sold_name, " + %d parts" % (n - 1) if n > 1 else "", b])
 		return true
 
 	# Empty hands: open the menu ON THE SCREEN OF WHOEVER PRESSED (a client: through the network)

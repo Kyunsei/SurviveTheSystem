@@ -18,6 +18,13 @@ signal fed(species, index: int, energy_gained: float)
 ## Drawn where the view shows it: the copy near the view (wrap) on the little planet.
 ## Inside another node with follow_view (a ship, another machine): takes its value.
 @export var follow_view := true
+## The ship (or platform) it stands in, when it isn't the machine's parent: the machine is
+## then placed exactly like the ship (no tilt of its own, no planet bend of its own), and
+## takes its follow_view. Its parent following the view (a ship) works without this.
+@export var ride_on: Node3D
+## Off: placed on its own (planet curve and tilt) even inside / under the ship, e.g. a
+## collector lowered onto the ground by a LiftButton (which switches it).
+@export var ride_enabled := true
 ## On the little planet, also lean like the ground under it (else only moved).
 @export var follow_tilt := true
 ## How much it leans with the little planet: 1 = like the ground, 0.5 = half, 0 = upright.
@@ -79,6 +86,8 @@ var view_xf := Transform3D.IDENTITY
 
 func _ready() -> void:
 	_inherit_follow_view()
+	if ride_on != null:
+		process_priority = ride_on.process_priority + 1   # after the ship: its placement of THIS frame
 	add_to_group("machines")
 	_build_ring()
 	_build_label()
@@ -229,9 +238,9 @@ func _work(_delta: float) -> void:
 func _follow_view() -> void:
 	if not _view_ready:
 		_setup_view()
-	var parent := get_parent()
-	if parent != null and "view_xf" in parent and parent.follow_view:
-		view_xf = parent.view_xf                  # placed like the ship it's on
+	var parent := _carrier()
+	if parent != null:
+		view_xf = parent.view_xf                  # placed like the ship it's on: no tilt of its own
 	else:
 		view_xf = ViewBend.view_transform(self, _aabb, follow_tilt, tilt_scale,
 				outside_anchor == 1, anchor_transition)
@@ -274,9 +283,20 @@ func _setup_view() -> void:
 
 ## Inside a node that has follow_view (a ship, another machine): same setting as it.
 func _inherit_follow_view() -> void:
-	var parent := get_parent()
+	var parent: Node = ride_on if ride_on != null else get_parent()
 	if parent != null and "follow_view" in parent:
 		follow_view = parent.follow_view
+
+
+## The ship it rides on: ride_on, else its parent, if that one follows the view (has a
+## placement this frame). null: the machine places itself.
+func _carrier() -> Node3D:
+	if not ride_enabled:
+		return null
+	var c: Node = ride_on if ride_on != null else get_parent()
+	if c is Node3D and "view_xf" in c and "follow_view" in c and c.follow_view:
+		return c
+	return null
 
 
 func _build_ring() -> void:
