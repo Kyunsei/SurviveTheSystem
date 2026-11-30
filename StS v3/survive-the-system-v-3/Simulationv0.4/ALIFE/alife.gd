@@ -283,9 +283,9 @@ var control_actions := PlayerInput.ALL
 var control_speed := 3.0               # world units / s
 var sprint_multiplier := 2.0
 var can_jump := true                   # false: jump does nothing (uses the JUMP group below)
-var dash_multiplier := 4.0             # speed during the dash (x control_speed)
-var dash_time := 0.15                  # seconds the dash lasts
-var dash_cooldown := 0.8               # seconds between dashes (real time)
+var dash_multiplier := 5.0             # speed during the dash (x control_speed)
+var dash_time := 0.3                 # seconds the dash lasts
+var dash_cooldown := 0.5               # seconds between dashes (real time)
 ## Per species: its attack when controlled.
 var attack_width := 1.5                # across, centered on the agent
 var attack_length := 2.0               # forward, starting at the agent

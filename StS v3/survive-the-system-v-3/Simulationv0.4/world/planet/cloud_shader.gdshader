@@ -12,6 +12,9 @@ render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabl
 global uniform float planet_radius;              // the Shader Global you already set (0 = flat)
 
 uniform vec3 wrap_center = vec3(0.0);            // camera.get_wrap_center(), set by the script
+// Where the sheet is (view center x / z, cloud height y), set by the script. The node itself
+// never moves: placing the sheet here changes in the same frame as wrap_center (no flicker).
+uniform vec3 sheet_center = vec3(0.0);
 uniform vec2 world_size = vec2(512.0);           // WorldWrap.size (x, z), set by the script
 uniform vec2 cloud_offset = vec2(0.0);           // wind drift, set by the script
 uniform float view_limit = 0.0;                  // the planet's visible radius (0 = none), set by the script
@@ -97,11 +100,10 @@ float density(vec2 xz) {
 
 
 void vertex() {
-	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 wp = VERTEX + sheet_center;          // the plane's vertex, around the view, at cloud height
 	v_xz = wp.xz;
 	v_dist = length(wp.xz - wrap_center.xz);
-	// Same bend as the world (a sphere). The node is only moved (no rotation / scale):
-	// local = world - its position.
+	// Same bend as the world (a sphere). The node has no rotation / scale: local = world - its position.
 	VERTEX = curve(wp) - MODEL_MATRIX[3].xyz;
 }
 

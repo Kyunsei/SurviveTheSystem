@@ -17,7 +17,7 @@
 [ext_resource type="Script" uid="uid://edndstn7d2e7" path="res://Simulationv0.4/DEBUG/DEBUG_camera_3d.gd" id="19_5w8l5"]
 [ext_resource type="Script" uid="uid://cl7etd8s32kjr" path="res://Simulationv0.4/Network/netsession.gd" id="19_8hkxu"]
 [ext_resource type="Script" uid="uid://cb1dy5r8oilmj" path="res://Simulationv0.4/world/nav_world.gd" id="20_j3tre"]
-[ext_resource type="Script" path="res://Simulationv0.4/settings_player/settings.gd" id="21_eq6gs"]
+[ext_resource type="Script" uid="uid://e74p4wr55k8i" path="res://Simulationv0.4/settings_player/settings.gd" id="21_eq6gs"]
 [ext_resource type="PackedScene" uid="uid://bu7tn4cxtpkt6" path="res://Simulationv0.4/Machine/new_ship.tscn" id="21_t66no"]
 [ext_resource type="PackedScene" uid="uid://fhyxgh24pgus" path="res://Simulationv0.4/Machine/start_button.tscn" id="22_24cqq"]
 
@@ -25,6 +25,7 @@
 render_priority = 0
 shader = ExtResource("4_uch6d")
 shader_parameter/wrap_center = Vector3(0, 0, 0)
+shader_parameter/sheet_center = Vector3(0, 0, 0)
 shader_parameter/world_size = Vector2(240, 240)
 shader_parameter/cloud_offset = Vector2(0, 0)
 shader_parameter/view_limit = 0.0

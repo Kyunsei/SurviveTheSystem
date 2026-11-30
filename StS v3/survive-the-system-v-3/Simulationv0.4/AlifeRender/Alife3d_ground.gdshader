@@ -18,6 +18,15 @@ uniform vec4 tint : source_color = vec4(1.0);
 uniform bool receive_shadow = true;
 uniform vec4 shade_color : source_color = vec4(0.45, 0.48, 0.62, 1.0);   // colour in full shadow
 
+// Other lights (OmniLight3D / SpotLight3D: torches, lamps, glowing things). They brighten
+// and tint the sprite near them, flat (no side shading). 0 = ignored (as before).
+// A light of energy 1 and white adds the sprite's full colour once more.
+uniform float point_light_strength = 1.0;
+// Brightness without any light (day / night): 1 = the sprite's full colour (as before),
+// lower = darker, so lamps / torches stand out (e.g. 0.25 at night). The sun's shadow
+// scales with it too.
+uniform float base_brightness : hint_range(0.0, 1.0) = 1.0;
+
 uniform float ground_scale = 1.0;               // width in world units (x the agent's size, see below)
 uniform bool ground_scales_with_size = true;    // true: grows with the agent
 uniform bool random_rotation = true;            // each agent's ground sprite turned differently
@@ -191,14 +200,20 @@ void fragment() {
 	vec4 tex = texture(ground_texture, UV);
 	ALBEDO = tex.rgb * tint.rgb;
 	ALPHA = tex.a * tint.a;
-	EMISSION = ALBEDO * (receive_shadow ? shade_color.rgb : vec3(1.0));
+	EMISSION = ALBEDO * (receive_shadow ? shade_color.rgb : vec3(1.0)) * base_brightness;
 	NORMAL = normalize((VIEW_MATRIX * vec4(v_up, 0.0)).xyz);
 	ROUGHNESS = 1.0;
 }
 
 
 void light() {
-	if (receive_shadow && LIGHT_IS_DIRECTIONAL) {
-		DIFFUSE_LIGHT += (vec3(1.0) - shade_color.rgb) * ATTENUATION;
+	if (LIGHT_IS_DIRECTIONAL) {
+		// Sun: shadow only, no N.L (in the sun = full colour, in shadow = x shade_color)
+		if (receive_shadow) {
+			DIFFUSE_LIGHT += (vec3(1.0) - shade_color.rgb) * ATTENUATION * base_brightness;
+		}
+	} else if (point_light_strength > 0.0) {
+		// Omni / spot: colour x energy (LIGHT_COLOR includes energy x PI), fading with distance
+		DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATTENUATION * point_light_strength;
 	}
 }

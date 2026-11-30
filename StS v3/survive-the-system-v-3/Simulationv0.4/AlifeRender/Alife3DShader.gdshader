@@ -24,6 +24,15 @@ uniform float alpha_cutoff : hint_range(0.0, 1.0) = 0.5;
 uniform bool receive_shadow = true;
 uniform vec4 shade_color : source_color = vec4(0.45, 0.48, 0.62, 1.0);
 
+// Other lights (OmniLight3D / SpotLight3D: torches, lamps, glowing things). They brighten
+// and tint the sprite near them, flat (no side shading). 0 = ignored (as before).
+// A light of energy 1 and white adds the sprite's full colour once more.
+uniform float point_light_strength = 1.0;
+// Brightness without any light (day / night): 1 = the sprite's full colour (as before),
+// lower = darker, so lamps / torches stand out (e.g. 0.25 at night). The sun's shadow
+// scales with it too.
+uniform float base_brightness : hint_range(0.0, 1.0) = 1.0;
+
 uniform sampler2D agent_data : filter_nearest, repeat_disable;
 uniform int tex_width = 1024;
 uniform float world_height = 48.0;
@@ -459,16 +468,20 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = alpha_cutoff;   // hard edges, no sorting issues
 
 	// Shadow: the shaded part is emission, the sun adds the rest (see light())
-	EMISSION = ALBEDO * (receive_shadow ? shade_color.rgb : vec3(1.0));
+	EMISSION = ALBEDO * (receive_shadow ? shade_color.rgb : vec3(1.0)) * base_brightness;
 	NORMAL = normalize((VIEW_MATRIX * vec4(v_up, 0.0)).xyz);   // flat: no side shading
 	ROUGHNESS = 1.0;
 }
 
 
-// Sun only, no N.L: in the sun = ALBEDO (like unshaded), in shadow = ALBEDO x shade_color.
-// The light's energy and color are ignored on purpose, to keep the pixel-art colors.
 void light() {
-	if (receive_shadow && LIGHT_IS_DIRECTIONAL) {
-		DIFFUSE_LIGHT += (vec3(1.0) - shade_color.rgb) * ATTENUATION;
+	if (LIGHT_IS_DIRECTIONAL) {
+		// Sun: shadow only, no N.L (in the sun = full colour, in shadow = x shade_color)
+		if (receive_shadow) {
+			DIFFUSE_LIGHT += (vec3(1.0) - shade_color.rgb) * ATTENUATION * base_brightness;
+		}
+	} else if (point_light_strength > 0.0) {
+		// Omni / spot: colour x energy (LIGHT_COLOR includes energy x PI), fading with distance
+		DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATTENUATION * point_light_strength;
 	}
 }
