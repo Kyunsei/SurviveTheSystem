@@ -409,6 +409,16 @@ func on_blocked(i:int, _sp:ALIFE, _local_id:int):
 	drop_fruits(i, damage_drop_chance)
 
 
+## A vacuum pointed at grown tree i: every hanging fruit falls (and is sucked up once on
+## the ground), the tree shakes. False: no fruit to drop.
+func vacuum_harvest(i: int) -> bool:
+	if _fruit_count(i) == 0:
+		return false
+	drop_fruits(i, 1.0)
+	shake(i)
+	return true
+
+
 #FRUITS-------------------------------------------------------------------------------------------
 
 ## Every fruit of tree i falls, each with this chance.

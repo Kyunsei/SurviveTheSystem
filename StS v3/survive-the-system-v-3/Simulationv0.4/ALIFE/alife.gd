@@ -91,7 +91,7 @@ var photo_layer_y := 0
 var max_health := 100.0
 ## Starving: while an agent's energy is at 0 or below, it loses this much health per
 ## simulated second; at 0 health it dies (see starve()).
-var starve_damage := 5.0
+var starve_damage := 1.0
 
 #rendering
 var sprite := preload("res://Alife/Plant/Grass/grass.png")

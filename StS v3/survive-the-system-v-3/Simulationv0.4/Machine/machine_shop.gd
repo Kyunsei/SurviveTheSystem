@@ -18,6 +18,7 @@ extends Machine
 
 signal credits_changed(credits: float)
 signal bought(species_name: String, price: int)
+signal sold                                   # something sold / emptied from the menu (for a sound)
 
 
 ## What the shop sells, in menu order: drag the lines to reorder (ShopItem: species, price,
@@ -39,6 +40,9 @@ signal bought(species_name: String, price: int)
 @export var spawn_spread := 0.3
 ## Icon size in the menu, in pixels.
 @export var icon_size := 28
+## false: the Action key always opens the menu, even with something in your hands (sell it
+## with the menu's Sell button). true: carrying something, the Action key sells it at once.
+@export var action_sells := false
 ## Optional pictures: species_name -> Texture2D. Others show their species' own sprite
 ## (first frame if it's a sprite sheet).
 @export var icons := {}
@@ -56,6 +60,8 @@ var _moved := false                           # dragged by the player: it stays 
 # Network
 var _remote_menu := false                     # client: our menu, opened by the host
 var _remote_customers := {}                   # host: peer -> [species, index] it opened the menu with
+var _remote_sell_text := ""                   # client: the Sell button's text (from the host)
+var _sell_button: Button
 
 
 func _ready() -> void:
@@ -84,41 +90,84 @@ func _catalog_from_items() -> void:
 
 ## Action key near the shop.
 func interact(agent_species, agent_index: int, held_species, held_index: int) -> bool:
-	# A vacuum: empty its tank into credits, keep the vacuum
-	if held_species != null and held_species.has_method("empty_tank"):
-		var b: float = held_species.empty_tank(held_index)
-		_add_credits(_peer_of(agent_species, agent_index), b * credits_per_biomass,
-				"vacuum tank (%.1f biomass)" % b)
-		return false
+	# Quick sell (action_sells): carrying something, it's sold right away
+	if action_sells and held_species != null:
+		return _sell_held(agent_species, agent_index)
 
-	# A coin: its value into the wallet (not sold as biomass)
-	if held_species != null and held_species.has_method("collect_amount"):
-		var v: float = held_species.collect_amount(held_index)
-		held_species.alifemanager.unlink(held_species, held_index)
-		held_species.Remove_Life(held_index)
-		_add_credits(_peer_of(agent_species, agent_index), v, "a coin")
-		return true
-
-	# Anything else carried: sell it, with its parts (a tree's hanging fruits...)
-	if held_species != null:
-		var b: float = held_species.biomass_with_parts(held_index)
-		var sold_name: String = held_species.species_name
-		var n: int = held_species.remove_with_parts(held_index)   # out of the hands too
-		_add_credits(_peer_of(agent_species, agent_index), b * credits_per_biomass,
-				"%s%s (%.1f biomass)" % [sold_name, " + %d parts" % (n - 1) if n > 1 else "", b])
-		return true
-
-	# Empty hands: open the menu ON THE SCREEN OF WHOEVER PRESSED (a client: through the network)
+	# Open the menu ON THE SCREEN OF WHOEVER PRESSED (a client: through the network)
 	var peer := _peer_of(agent_species, agent_index)
 	if peer != multiplayer.get_unique_id():
 		_remote_customers[peer] = [agent_species, agent_index]
-		_remote_open.rpc_id(peer, Wallet.get_credits(peer))
+		_remote_open.rpc_id(peer, Wallet.get_credits(peer), _sell_text(agent_species, agent_index))
 		return false
 	if _menu.visible:
 		close_menu()
 	else:
 		open_menu(agent_species, agent_index)
 	return false
+
+
+## What agent i of sp carries: [species, index], or [] (empty hands).
+func _held_of(sp, i: int) -> Array:
+	if sp == null or i < 0 or i >= sp.entity_count or not ("holding" in sp) or sp.holding[i] == -1:
+		return []
+	return sp.alifemanager.split_cid(sp.holding[i])
+
+
+## Sells (or empties, or deposits) what agent i of sp carries. Host / solo.
+## True if the item left the hands.
+func _sell_held(sp, i: int) -> bool:
+	var h := _held_of(sp, i)
+	if h.is_empty():
+		return false
+	var hsp = h[0]
+	var j: int = h[1]
+	var peer := _peer_of(sp, i)
+	# A vacuum: empty its tank into credits, keep the vacuum
+	if hsp.has_method("empty_tank"):
+		var b: float = hsp.empty_tank(j)
+		_add_credits(peer, b * credits_per_biomass, "vacuum tank (%.1f biomass)" % b)
+		return false
+	# A coin: its value into the wallet (not sold as biomass)
+	if hsp.has_method("collect_amount"):
+		var v: float = hsp.collect_amount(j)
+		hsp.alifemanager.unlink(hsp, j)
+		hsp.Remove_Life(j)
+		_add_credits(peer, v, "a coin")
+		return true
+	# Anything else: sold with its parts (a tree's hanging fruits...)
+	var b: float = hsp.biomass_with_parts(j)
+	var sold_name: String = hsp.species_name
+	var n: int = hsp.remove_with_parts(j)         # out of the hands too
+	_add_credits(peer, b * credits_per_biomass,
+			"%s%s (%.1f biomass)" % [sold_name, " + %d parts" % (n - 1) if n > 1 else "", b])
+	return true
+
+
+## The Sell button's text for what agent i of sp carries ("" = empty hands: no button).
+func _sell_text(sp, i: int) -> String:
+	var h := _held_of(sp, i)
+	if h.is_empty():
+		return ""
+	var hsp = h[0]
+	var j: int = h[1]
+	if hsp.has_method("empty_tank"):
+		return "Empty the vacuum tank"
+	if hsp.has_method("collect_amount"):
+		return "Deposit the coin"
+	var b: float = hsp.biomass_with_parts(j)
+	return "Sell %s   +%d" % [hsp.species_name.capitalize(), roundi(b * credits_per_biomass)]
+
+
+## Menu's Sell button.
+func sell_from_menu() -> void:
+	if _customer_sp == null:
+		return
+	if _remote_menu:
+		_sell_request.rpc_id(1)
+		return
+	_sell_held(_customer_sp, _customer_i)
+	sold.emit()
 
 
 func start() -> void:
@@ -252,8 +301,9 @@ func _peer_of(sp, i: int) -> int:
 
 ## Client: the host says "your agent pressed Action at this shop": open the menu here.
 @rpc("authority", "call_remote", "reliable")
-func _remote_open(c: float) -> void:
+func _remote_open(c: float, sell_text: String) -> void:
 	Wallet.receive(c)                             # our credits, up to date for the menu
+	_remote_sell_text = sell_text
 	var p := _find_player()
 	if p == null or not p.is_controlling():
 		return
@@ -276,6 +326,28 @@ func _buy_request(sname: String) -> void:
 	if c != null and _still_here(c[0], c[1], peer):
 		ok = _buy_for(c[0], c[1], sname)
 	_buy_result.rpc_id(peer, sname, ok)
+
+
+## Host: a client's Sell button.
+@rpc("any_peer", "call_remote", "reliable")
+func _sell_request() -> void:
+	if not multiplayer.is_server():
+		return
+	var peer := multiplayer.get_remote_sender_id()
+	var c = _remote_customers.get(peer)
+	if c == null or not _still_here(c[0], c[1], peer):
+		return
+	_sell_held(c[0], c[1])
+	_sell_result.rpc_id(peer, Wallet.get_credits(peer), _sell_text(c[0], c[1]))
+
+
+## Client: the host sold it; our credits and the Sell button (hands may be empty now).
+@rpc("authority", "call_remote", "reliable")
+func _sell_result(c: float, sell_text: String) -> void:
+	Wallet.receive(c)
+	_remote_sell_text = sell_text
+	if _menu.visible:
+		sold.emit()
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -361,6 +433,8 @@ func _set_pad(on: bool) -> void:
 			b.focus_mode = mode
 	if _close_button != null:
 		_close_button.focus_mode = mode
+	if _sell_button != null:
+		_sell_button.focus_mode = mode
 	if not on:
 		var f := _panel.get_viewport().gui_get_focus_owner()
 		if f != null and _panel.is_ancestor_of(f):
@@ -377,9 +451,12 @@ func _keep_focus() -> void:
 	_focus_first()
 
 
-## The first item you can afford gets the selection (else Close).
+## The first item you can afford gets the selection (else Sell, else Close).
 func _focus_first() -> void:
 	if not _menu.visible or not _pad:
+		return
+	if _sell_button != null and _sell_button.visible:
+		_sell_button.grab_focus()
 		return
 	for b in _list.get_children():
 		if b is Button and not b.is_queued_for_deletion() and not b.disabled:
@@ -407,6 +484,7 @@ func close_menu() -> void:
 		f.release_focus()
 	_menu.visible = false
 	_remote_menu = false
+	_remote_sell_text = ""
 	_customer_sp = null
 	_customer_i = -1
 	if was_open:
@@ -476,6 +554,16 @@ func _build_menu() -> void:
 
 	_credits_label.add_theme_font_size_override("font_size", 14)
 	col.add_child(_credits_label)
+
+	_sell_button = Button.new()
+	_sell_button.name = "Sell"
+	_sell_button.custom_minimum_size = Vector2(240, icon_size + 8)
+	_sell_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_sell_button.focus_mode = Control.FOCUS_NONE
+	_sell_button.add_theme_color_override("font_color", Color(0.6, 1.0, 0.6))
+	_sell_button.pressed.connect(sell_from_menu)
+	_sell_button.visible = false
+	col.add_child(_sell_button)
 
 	col.add_child(_list)
 
@@ -582,6 +670,13 @@ func _icon_for(sname: String) -> Texture2D:
 ## Prices and greyed-out buttons follow the credits.
 func _refresh_menu() -> void:
 	_credits_label.text = "Your credits: %d   (1 biomass = %s)" % [roundi(Wallet.mine()), str(credits_per_biomass)]
+	# Sell button: what the customer carries (a client gets the text from the host)
+	var st := _remote_sell_text if _remote_menu else _sell_text(_customer_sp, _customer_i)
+	_sell_button.text = st
+	if _sell_button.visible != (st != ""):
+		if st == "" and _sell_button.has_focus():
+			_focus_first.call_deferred()
+		_sell_button.visible = st != ""
 	for b in _list.get_children():
 		if not b.has_meta("species"):
 			continue

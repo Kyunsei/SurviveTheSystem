@@ -23,12 +23,14 @@ var max_per_suck := 10                # agents per suck
 var capacity := 50                   # agents the tank holds (-1 = endless)
 ## Biggest agent it can take, like a cat's carrying power: an agent of size s needs
 ## suck_power >= ceil(s) (grass / fruit ~1, sapling 2, grown tree 4+, sheep 4+). -1 = any size.
-var suck_power := 20
+var suck_power := 5
 var max_durability := 100.0
 var durability_per_suck := 0.0# 0.33      # lost per agent sucked
 var ignore_species: Array[String] = ["CATRONAUTE"]   # never sucked (vacuums never suck vacuums)
 var suck_dead := true                # corpses too
 var only_carriable := true           # respects the species' can_be_carried (no grown trees)
+## Pointed at a plant it can't take (bush, tree): shakes its ripe fruit off (vacuum_harvest).
+var harvest_plants := true
 var debug_aoe := true               # draw the suck cone while held (green = on, grey = off)
 var suck_anim := true                # sucked agents fly into the nozzle, shrinking (else: gone at once)
 var suck_anim_time := 0.3            # seconds of that flight
@@ -227,6 +229,10 @@ func _suck(i: int) -> void:
 			if d2 > 1e-6 and Vector3(d.x, 0.0, d.z).normalized().dot(fwd) < cos_a:
 				continue                         # outside the cone
 			if check_carry and not sp.can_be_carried(j):
+				# Too big to take (a bush, a grown tree): its ripe fruit comes off instead,
+				# lands next to it, and is sucked up in the next frames
+				if harvest_plants and sp.has_method("vacuum_harvest"):
+					sp.vacuum_harvest(j)
 				continue
 			if suck_power >= 0 and alifemanager.item_carry_class(sp, j) > suck_power:
 				continue                         # too big for this vacuum

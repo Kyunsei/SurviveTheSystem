@@ -558,10 +558,11 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 	#--------Duplicate
 		var sheep_here := FIELD_count[c]        # sheep in my field cell this frame
 		var grass_here := food_here             # food in my field cell
-		var max_sheep_per_cell := 4.0
-		var min_grass_per_cell := 100
-		if active_entity_count < 20:
-			if _energy >= 1.5 * seed_energy * 3 and sheep_here < max_sheep_per_cell and grass_here > min_grass_per_cell:
+		var max_sheep_per_cell := 2.0
+		var min_grass_per_cell := 30
+		
+		#if active_entity_count < 20:
+		if _energy >= 1.5 * seed_energy * 3 and sheep_here < max_sheep_per_cell and grass_here > min_grass_per_cell:
 				local_pending_spawn_id.append(i)
 				local_pending_spawn_id.append(i)
 				local_pending_spawn_id.append(i)

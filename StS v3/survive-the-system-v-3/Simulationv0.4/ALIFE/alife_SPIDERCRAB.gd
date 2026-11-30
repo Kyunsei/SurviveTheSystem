@@ -101,7 +101,7 @@ func _init() -> void:
 
 	#food part
 	prey_species = ["BUGSHEEP", "CATRONAUTE"]
-	prey_affinity = [1.0, 0.6]                   # cats attract much less than sheep
+	prey_affinity = [1.0, 0.4]                   # cats attract much less than sheep
 
 	#Hunger: hunts below hunt_start_energy, keeps hunting until hunt_stop_energy.
 	# hunt_stop_energy must stay above the duplication energy (5 * seed_energy = 5000),

@@ -73,6 +73,7 @@ world = NodePath("World")
 alifemanager = NodePath("AlifeManager")
 render_manager = NodePath("RendererManager")
 playercontrol = NodePath("Control/PlayerControl")
+pipelined_tick = true
 
 [node name="World" type="Node" parent="." unique_id=212681917 node_paths=PackedStringArray("controller", "renderer3D")]
 script = ExtResource("2_75l55")
@@ -185,9 +186,9 @@ alifemanager = NodePath("../AlifeManager")
 sim_manager = NodePath("..")
 controller = NodePath("../Control/PlayerControl")
 spawn_point = NodePath("../ArtefactManager/new_ship/spanwplace")
+snapshot_rate = 45.0
 interest_radius = 80.0
 max_agents_per_snapshot = 8000
-predict_own_agent = false
 correction_rate = 0.0
 metadata/_custom_type_script = "uid://cl7etd8s32kjr"
 

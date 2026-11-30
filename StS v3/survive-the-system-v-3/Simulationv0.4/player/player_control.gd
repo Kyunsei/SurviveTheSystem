@@ -114,6 +114,8 @@ signal agent_dashed(species, index: int)
 enum ControlView { NORTH, CAMERA, FIRST_PERSON }
 @export var control_view := ControlView.CAMERA
 
+var _wrap_sent := -1                         # wrap view last sent to this scene's renderers (-1 = never)
+
 ## The pilot this player plays (null = not controlling).
 var pilot: Pilot = null
 
@@ -787,15 +789,19 @@ func _update_planet() -> void:
 	RenderingServer.global_shader_parameter_set("planet_radius", r)   # shader side (agents)
 
 
+
+
 ## Wrap-around display: only in control modes 1 and 2.
+## Compared with what THIS scene's renderers last got (not WorldWrap.visual: static, it
+## keeps the last scene's value, and the new renderers would never be switched on).
 func _update_wrap_view() -> void:
 	var on := is_controlling() and control_view != ControlView.FIRST_PERSON
-	if on == WorldWrap.visual:
+	if int(on) == _wrap_sent:
 		return
+	_wrap_sent = int(on)
 	WorldWrap.visual = on
 	for sp in alifemanager.species_array:
 		sp.renderer3D.set_wrap_view(on)
-
 
 # --- Key hints (top of the screen, in control mode) --------------------------------
 

@@ -114,7 +114,15 @@ func Interact(i:int, sp:ALIFE, local_id:int):
 func can_be_carried(i: int) -> bool:
 	return current_life_state[i] == 0
 
+## For carrying / vacuums: a berry is small (any vacuum takes it), a bush is huge.
+func carry_class(i: int) -> int:
+	return 1 if current_life_state[i] == 0 else 99
 
+
+## A vacuum pointed at the bush: the ripe berry comes off next to it (then gets sucked up).
+func vacuum_harvest(i: int) -> bool:
+	return harvest(i)
+	
 ## Ripe bush (max life cycle, alive, in the world)?
 func is_ripe(i: int) -> bool:
 	return active_alife_array[i] == 1 and alive_array[i] == 1 \

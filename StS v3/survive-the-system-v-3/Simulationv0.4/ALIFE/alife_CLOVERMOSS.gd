@@ -41,10 +41,10 @@ func _init() -> void:
 	#LIFECYCLE/DUP
 	duplication_range = 20
 	seed_energy = 20
-	seed_biomass = 2
+	seed_biomass = 1
 	max_life_cycle = 3
 	max_health = 5
-	growth_cost = [30,10,10,10] #Should be size of max_life
+	growth_cost = [10,20,20,20] #Should be size of max_life
 	growth_rate = 0.4
 
 ## One tick for agents [start, end). Every per-agent number is computed once per chunk;
@@ -100,7 +100,7 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 		var cost: float = costs[life]
 		if life < top and e >= cost * 1.2:
 			current_size[i] += grow
-			current_biomass[i] += 5.0
+			current_biomass[i] += cost/20
 			current_life_state[i] = life + 1
 			e -= cost
 
