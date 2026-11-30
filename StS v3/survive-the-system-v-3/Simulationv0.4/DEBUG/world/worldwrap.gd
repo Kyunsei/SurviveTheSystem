@@ -17,6 +17,10 @@ static var visual := false           # wrap-around display on / off (set by the 
 ## Little-planet look: the world is drawn bent down with distance (0 = flat).
 ## Same value as the `planet_radius` shader global (set by the controller).
 static var planet_radius := 0.0
+## Agents follow the view (wrap copy + planet bend), like their shaders. Off: drawn where
+## they are (set by AlifeRendererManager.follow_view). Use agent_view() for anything placed
+## over an agent (bars, arrows, labels, held models, sounds).
+static var agents_follow := true
 
 
 static func configure(world_size: Vector3, wrap_x: bool, wrap_y: bool, wrap_z: bool) -> void:
@@ -61,6 +65,14 @@ static func curve(p: Vector3, center: Vector3) -> Vector3:
 	var r := planet_radius + p.y
 	var s := sin(a) * r / dist
 	return Vector3(center.x + dx * s, cos(a) * r - planet_radius, center.z + dz * s)
+
+
+## Where an AGENT at p is drawn (its wrap copy near the view, on the planet), or p itself
+## when agents don't follow the view (agents_follow off). Same as the agent shaders.
+static func agent_view(p: Vector3, center: Vector3) -> Vector3:
+	if not agents_follow:
+		return p
+	return curve(nearest_image(p, center), center)
 
 
 ## Visible radius on the planet: a circle of half the world (not a square), and never past

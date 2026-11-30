@@ -231,7 +231,7 @@ func _play_here(event: String, species, pos: Vector3, volume_db: float, prio: in
 	var p := _voice(_p3, prio) as AudioStreamPlayer3D
 	if p == null:
 		return                                   # every voice busy with something more important
-	p.global_position = WorldWrap.curve(near, center)   # where the sprite is drawn
+	p.global_position = WorldWrap.agent_view(pos, center)   # where the sprite is drawn
 	_start(p, stream, volume_db + _volume(event, species), prio)
 
 
@@ -474,7 +474,7 @@ func _update_noise(delta: float) -> void:
 			_noise_on[k] = null
 			continue
 		var pos: Vector3 = am.visual_position(sp, j)
-		p.global_position = WorldWrap.curve(WorldWrap.nearest_image(pos, center), center)
+		p.global_position = WorldWrap.agent_view(pos, center)
 		if not p.playing:
 			p.play()                             # loops even if the file isn't set to loop
 

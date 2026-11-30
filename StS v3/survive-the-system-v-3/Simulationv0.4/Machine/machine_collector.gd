@@ -2,7 +2,7 @@ class_name Collector
 extends Machine
 ## Biomass collector (mission machine), on the new carry / machine system.
 ##
-## Near it (ring on the ground), with the use key:
+## Near it (ring on the ground), with the Action key:
 ##   carrying a vacuum: its tank is emptied into the collector (you keep the vacuum)
 ##   carrying an agent (grass, berry, sheep...): it's consumed, its biomass collected
 ##   carrying another item (ALIFE_ITEM, e.g. a seed bag): refused
@@ -10,7 +10,8 @@ extends Machine
 ## Thresholds are STAGES stacked on top of each other: with [50, 200, 1000, 2000] the
 ## rewards come at 50, 250, 1250 and 3250 collected. The last one is the mission goal
 ## (max_biomass = their sum, computed), and the fill of InsideMesh is measured against it.
-## Each stage reached pays its credits into the shop bank (Shop.credits). The last stage
+## Each stage reached drops its credits as MONEY coins scattered around the collector:
+## players pick them up (pick-up key) into their own wallet. The last stage
 ## completes the mission: it can speed the simulation up for a while (time warp), then a
 ## bigger mission starts (every stage x next_max_mult).
 ##
@@ -23,15 +24,36 @@ extends Machine
 ## Its bounds are measured at start; it then grows from its bottom up to that full shape.
 ## Works whatever the mesh's origin (centered or at the bottom) and editor scale.
 ## Keep it unrotated (or under an unrotated parent): it grows along its local Y.
+##
+## Online: the host collects and drops the coins; the clients get the amounts, the tank
+## and the signs (_net_collector) and their own win screen (_net_win).
 
 signal threshold_reached(index: int, reward: int)
 signal mission_completed(max_biomass: float)
 signal win_screen_closed
 
 @export var factor := 0.001                     # collected = biomass x factor
-@export var thresholds: Array[float] = [500.0, 5000.0, 50000.0, 100000.0]   # stage sizes, stacked
-@export var rewards: Array[int] = [20, 30, 40, 50]   # credits per stage (same order)
+@export var thresholds: Array[float] = [100.0, 500.0, 5000.0, 50000.0, 100000.0]   # stage sizes, stacked
+@export var rewards: Array[int] = [10, 50, 500, 5000, 10000]   # credits per stage (same order)
 @export var final_reward := 60                 # extra, on top of the last stage's reward
+@export_group("Coins")
+## Species of the coins (ALIFE_MONEY).
+@export var money_species := "MONEY"
+## Each reward is split into coins worth at most this (the last one: the rest).
+## 0 = no limit: always coin_count coins.
+@export var max_coin_value := 100
+## At least this many coins per reward (small rewards are shared out too).
+@export var coin_count := 6
+## Never more coins than this per reward (huge rewards: coins worth more than the max then).
+@export var max_coins := 200
+## Scattered in a disc this wide around the collector (world units); it grows with the
+## number of coins, so they never pile up.
+@export var coin_radius := 3.0
+@export var coin_spread := 1.0
+## Dropped from this high above the collector's base: they fall onto the floor.
+@export var coin_height := 1.5
+## Optional: empty = found in the scene.
+@export var alifemanager: AlifeManager
 @export_group("After the mission")
 @export var next_max_mult := 1.5               # next mission: every stage x this
 @export var sim_manager: SimulationManager     # optional: time warp after the mission
@@ -59,6 +81,7 @@ var _win_prev_mouse := Input.MOUSE_MODE_VISIBLE
 var _inside_scale := Vector3.ONE               # scale as placed in the editor (= full)
 var _inside_aabb_y := 0.0                      # mesh's local bottom (aabb.position.y)
 var _inside_bottom := 0.0                      # bottom of the mesh, in parent space
+var _inside_pos := Vector3.ZERO                # its position as placed in the editor
 
 @onready var _sign: Label3D = get_node_or_null("sign/signlabel")
 @onready var _amount: Label3D = get_node_or_null("collected_amount_Label3D")
@@ -80,6 +103,7 @@ func _measure_inside() -> void:
 	if _inside == null:
 		return
 	_inside_scale = _inside.scale
+	_inside_pos = _inside.position
 	var box := _inside.get_aabb()              # local bounds of the mesh
 	_inside_aabb_y = box.position.y
 	_inside_bottom = _inside.position.y + box.position.y * _inside_scale.y
@@ -129,8 +153,12 @@ func start() -> void:
 
 
 func status_text() -> String:
-	return "%s   ·   %d / %d biomass   ·   use: give" % [
-			machine_name, roundi(biomass_collected), roundi(max_biomass)]
+	return "%s   ·   %d / %d biomass" % [machine_name, roundi(biomass_collected), roundi(max_biomass)]
+
+
+## Controller's status line: what the Action key does here.
+func use_label(_carrying: bool) -> String:
+	return "give"
 
 
 # --- Collecting ----------------------------------------------------------------------
@@ -158,18 +186,87 @@ func _check_thresholds() -> void:
 		_after_mission()
 
 
+## A reward: coins scattered around the collector (host / solo: they're agents).
 func _pay(credits: int) -> void:
 	if credits <= 0:
 		return
 	_credits_this_mission += credits
-	Shop.credits += credits
-	print("COLLECTOR: +%d credits  ->  %d" % [credits, roundi(Shop.credits)])
+	var am := _am()
+	if am == null:
+		push_warning("Collector: no AlifeManager: %d credits lost" % credits)
+		return
+	am.when_free(_drop_coins.bind(am, credits))   # arrays may be busy (a tick)
+
+
+func _drop_coins(am: AlifeManager, credits: int) -> void:
+	var msp = am.codex.species.get(money_species)
+	if msp == null or not msp.has_method("set_amount"):
+		push_warning("Collector: no money species %s (add ALIFE_MONEY to the codex)" % money_species)
+		return
+	var values := _coin_values(credits)
+	var n := values.size()
+	# A disc of coins, evenly filled (golden-angle spiral), wider when there are many
+	var disc := coin_radius * maxf(1.0, sqrt(n / 6.0))
+	var start := randf() * TAU
+	for k in n:
+		var a := start + k * 2.39996 + randf_range(-0.2, 0.2)
+		var r := disc * sqrt((k + 0.5) / n) + randf_range(-coin_spread, coin_spread) * 0.3
+		r = maxf(r, coin_radius * 0.5)                 # not inside the collector itself
+		var at := global_position + Vector3(cos(a) * r, coin_height, sin(a) * r)
+		var j: int = msp.free_indices[msp.free_indices.size() - 1] if msp.free_indices.size() > 0 \
+				else msp.entity_count
+		var before: int = msp.active_entity_count
+		msp.Build_New_Life(am.keep_in_world(at), msp.seed_energy)
+		if msp.active_entity_count == before:
+			push_warning("Collector: world full, coins lost")
+			return
+		msp.set_amount(j, values[k])
+	print("COLLECTOR: %d credits dropped as %d coins" % [credits, n])
+
+
+## A reward split into coins: worth max_coin_value each, the last one the rest (at least
+## coin_count coins, at most max_coins: then they're shared equally, above the max).
+func _coin_values(credits: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var n := maxi(coin_count, 1)
+	if max_coin_value > 0:
+		n = maxi(n, ceili(float(credits) / max_coin_value))
+	n = mini(n, maxi(max_coins, 1))
+	if max_coin_value > 0 and n * max_coin_value >= credits and n == ceili(float(credits) / max_coin_value):
+		var left := float(credits)
+		for k in n:
+			var v := minf(float(max_coin_value), left)
+			out.append(v)
+			left -= v
+		return out
+	# Small rewards (more coins than needed), or capped: equal shares
+	for k in n:
+		out.append(float(credits) / n)
+	return out
+
+
+func _am() -> AlifeManager:
+	if alifemanager == null:
+		alifemanager = _find_am(get_tree().root)
+	return alifemanager
+
+
+func _find_am(node: Node) -> AlifeManager:
+	if node is AlifeManager:
+		return node
+	for c in node.get_children():
+		var found := _find_am(c)
+		if found != null:
+			return found
+	return null
 
 
 ## Mission done: optional time warp, then a bigger mission.
 func _after_mission() -> void:
 	_update_texts()                              # tank full
 	if show_win_screen:
+		if _net_online() and multiplayer.is_server() and not multiplayer.get_peers().is_empty():
+			_net_win.rpc(mission, max_biomass, _credits_this_mission)   # each client's screen
 		show_win()
 		await win_screen_closed                  # waits for Continue
 	if sim_manager != null and warp_seconds > 0.0:
@@ -214,12 +311,16 @@ func _update_texts() -> void:
 		else:
 			_sign.text = "Next reward at %d Biomass" % roundi(_stage_end(_next))
 	if _inside:
-		# Scale relative to the editor's (full) scale; never 0: a zero scale breaks the mesh
+		# Scale relative to the editor's (full) scale; never 0: a zero scale breaks the mesh.
+		# Keep the bottom where it was in the editor, whatever the mesh's origin.
 		var sy := _inside_scale.y * maxf(_fill(), 0.001)
-		_inside.scale = Vector3(_inside_scale.x, sy, _inside_scale.z)
-		# Keep the bottom where it was in the editor, whatever the mesh's origin
-		_inside.position.y = _inside_bottom - _inside_aabb_y * sy
-		_base_pos[_inside] = _inside.position      # keep it when the machine follows the view
+		var xf := Transform3D(Basis.from_scale(Vector3(_inside_scale.x, sy, _inside_scale.z)),
+				Vector3(_inside_pos.x, _inside_bottom - _inside_aabb_y * sy, _inside_pos.z))
+		if _base_xf.has(_inside):
+			_base_xf[_inside] = xf                 # following the view: placed from this
+		else:
+			_inside.transform = xf
+	_send_state()
 
 
 func _update_label() -> void:
@@ -272,8 +373,8 @@ func show_win() -> void:
 	var stats := Label.new()
 	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stats.add_theme_font_size_override("font_size", 18)
-	stats.text = "Mission %d\nBiomass collected: %d\nCredits earned: +%d   (total %d)\n\nNext mission: %d biomass" % [
-			mission, roundi(max_biomass), _credits_this_mission, roundi(Shop.credits),
+	stats.text = "Mission %d\nBiomass collected: %d\nCredits dropped around the collector: %d\n\nNext mission: %d biomass" % [
+			mission, roundi(max_biomass), _credits_this_mission,
 			roundi(max_biomass * next_max_mult)]
 	box.add_child(stats)
 
@@ -288,6 +389,34 @@ func show_win() -> void:
 	_win_prev_mouse = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	button.grab_focus.call_deferred()             # Enter / Space also continues
+
+
+# --- Network: the host collects, the clients show it ---------------------------------------
+
+## Host: the collector's state to the clients (amounts, stage, tank, signs).
+func _send_state() -> void:
+	if _net_online() and multiplayer.is_server() and not multiplayer.get_peers().is_empty():
+		_net_collector.rpc(biomass_collected, thresholds, _next, collecting, mission)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _net_collector(collected: float, stages: Array, next: int, is_collecting: bool, m: int) -> void:
+	biomass_collected = collected
+	thresholds.assign(stages)
+	_compute_goal()
+	_next = next
+	collecting = is_collecting
+	mission = m
+	_update_texts()
+
+
+## Client: the mission is complete: our own win screen (Continue only closes it here).
+@rpc("authority", "call_remote", "reliable")
+func _net_win(m: int, goal: float, credits: int) -> void:
+	mission = m
+	max_biomass = goal
+	_credits_this_mission = credits
+	show_win()
 
 
 ## Closes the win screen (Continue button, or call it from code).

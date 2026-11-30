@@ -55,6 +55,10 @@ var hunt_start_energy := 1500.0           # IDLE -> hunting when energy drops be
 var hunt_stop_energy := 2100.0            # hunting -> IDLE once energy reaches this
 var corpse_affinity := 0.8                # 0..1: how attractive a corpse is vs a living prey
 
+#SOUNDS: "charge" when a crab starts its tell, "dash" when it rushes (AI and player crabs).
+# Found on the main thread by comparing current_action with last tick's (Build_and_remove_pendings)
+var last_action := PackedInt32Array()
+
 #DEFENCE
 var damage_reduction := 20.0              # removed from every hit it takes (armoured shell)
 
@@ -118,10 +122,18 @@ func _init() -> void:
 	can_jump = false
 	control_actions = PlayerInput.SPRINT | PlayerInput.ATTACK | PlayerInput.ACTION
 
+	#Sounds: placeholders (the cat's attack / dash), put the crab's own here
+	sounds = {
+		"charge": preload("uid://dcb1r8bck3vaj"), #preload("res://assets/Sounds/SurviveTheSystem_SDH_Sounds_ItemSounds_10SpearAttack.wav"),
+		"dash": preload("uid://dlqomvhgrlrqn")#preload("uid://db82k3onoajt6"),
+	}
+	sound_volumes = {"charge": -6}
+
 
 func _init_alife_par():
 	super()
 	floor_y = []
+	last_action = []
 
 
 # --- Player control -----------------------------------------------------------------
@@ -651,6 +663,26 @@ func Build_New_Life(pos: Vector3, e: float = seed_energy, lc := 0, col := Color(
 		floor_y.append(pos.y)
 	else:
 		floor_y[i] = pos.y
+	if i >= last_action.size():
+		last_action.resize(i + 1)
+	last_action[i] = current_action[i]
+
+
+## Spawns / removes, then the hunt sounds: a crab that just entered CHARGE or DASH.
+## Main thread (SoundManager is a node); the host sends the sounds to the other players.
+func Build_and_remove_pendings():
+	super()
+	if last_action.size() < entity_count:
+		last_action.resize(entity_count)
+	for i in entity_count:
+		var a := current_action[i]
+		if a != last_action[i] and active_alife_array[i] == AlifeManager.ACTIVE \
+				and alive_array[i] != 0:
+			if a == Hunt.CHARGE:
+				SoundManager.play("charge", [self], position_array[i])
+			elif a == Hunt.DASH:
+				SoundManager.play("dash", [self], position_array[i])
+		last_action[i] = a
 
 
 ## Velocity of a player crab for this tick: walking, or its charge / dash / recover.

@@ -34,6 +34,9 @@ uniform vec3 world_size = vec3(100.0);
 uniform vec3 wrap_axes = vec3(0.0);
 global uniform vec3 wrap_center;
 global uniform float planet_radius;
+// Off (AlifeRendererManager.follow_view): agents drawn where they are, no wrap copy, no
+// planet bend, no horizon. Shader Global: alife_follow_view (bool).
+global uniform bool alife_follow_view;
 
 // Platforms (ViewBend): agents inside a platform's zone are drawn with the platform's rigid
 // placement (glued to its deck, leaning with it) instead of the planet bend. One row per
@@ -74,12 +77,14 @@ varying float v_r;      // 0 at the canopy center, 1 at its border
 
 
 vec3 nearest_image(vec3 p, vec3 ref) {
+	if (!alife_follow_view) return p;
 	vec3 d = p - ref;
 	d -= wrap_axes * world_size * round(d / max(world_size, vec3(1e-6)));
 	return ref + d;
 }
 
 vec3 curve(vec3 p, out vec3 up) {
+	if (!alife_follow_view) { up = vec3(0.0, 1.0, 0.0); return p; }   // not following the view
 	vec3 on_platform;
 	if (platform_bend(p, on_platform, up)) return on_platform;   // glued to a platform
 	up = vec3(0.0, 1.0, 0.0);
@@ -94,6 +99,7 @@ vec3 curve(vec3 p, out vec3 up) {
 }
 
 float planet_limit() {
+	if (!alife_follow_view) return 1e9;           // no horizon: every agent drawn
 	return min(min(world_size.x, world_size.z) * 0.5, PI * planet_radius * 0.97);
 }
 

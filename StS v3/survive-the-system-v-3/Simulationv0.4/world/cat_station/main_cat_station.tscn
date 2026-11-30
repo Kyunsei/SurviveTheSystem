@@ -97,6 +97,7 @@ alifemanager = NodePath("../AlifeManager")
 camera = NodePath("DebugCamera3D")
 planet_view = false
 show_key_hints = false
+starting_credits = 50.0
 hitbox_show_time = 0.1
 metadata/_custom_type_script = "uid://ckvt014hdkps8"
 
@@ -111,6 +112,9 @@ script = ExtResource("6_s1cn7")
 alifemanager = NodePath("../AlifeManager")
 world = NodePath("../WorldManager")
 sun = NodePath("../DirectionalLight3D")
+follow_view = false
+interp_max_jump = null
+interp_delay = null
 metadata/_custom_type_script = "uid://2l27ex6lbnsg"
 
 [node name="HeldSceneManager" type="Node3D" parent="AlifeRendererManager" unique_id=281113353 node_paths=PackedStringArray("alifemanager", "camera")]
@@ -210,7 +214,6 @@ alifemanager = NodePath("../AlifeManager")
 sim_manager = NodePath("..")
 controller = NodePath("../PlayerController")
 spawn_point = NodePath("../SPAWNERS/playerspot")
-interest_radius = 80.0
 metadata/_custom_type_script = "uid://cl7etd8s32kjr"
 
 [node name="settings" type="CanvasLayer" parent="." unique_id=112622130]

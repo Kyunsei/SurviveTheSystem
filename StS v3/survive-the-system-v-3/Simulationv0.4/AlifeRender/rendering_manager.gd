@@ -6,6 +6,12 @@ class_name AlifeRendererManager
 @export var alifemanager : AlifeManager
 @export var world : WorldManager
 @export var sun: DirectionalLight3D
+## Agents follow the view: drawn at their wrap copy near the view, bent onto the little
+## planet, hidden past its horizon. Off (e.g. an indoor scene): every agent is drawn exactly
+## where it is (terrain, machines, ships keep their own settings). Can be switched while
+## playing. Needs the Shader Global alife_follow_view (bool) in the Project Settings.
+@export var follow_view := true
+var _follow_sent = null                         # value last sent to the shaders
 
 
 
@@ -40,6 +46,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_send_follow_view()
 	if not interpolate or _ticks < 3:
 		# Not blending (or not enough ticks yet): the newest tick, as before
 		var changed := interp_alpha != 1.0 or _interp_was != interpolate
@@ -87,6 +94,18 @@ func _process(delta: float) -> void:
 		if s.renderer3D != null:
 			s.renderer3D.bind_pair(a, b)
 			s.renderer3D.set_interp(alpha, interp_max_jump)
+
+
+## follow_view to the agent shaders (Shader Global) and to GDScript (WorldWrap), on change.
+func _send_follow_view() -> void:
+	if _follow_sent == follow_view:
+		return
+	_follow_sent = follow_view
+	WorldWrap.agents_follow = follow_view
+	if ProjectSettings.has_setting("shader_globals/alife_follow_view"):
+		RenderingServer.global_shader_parameter_set("alife_follow_view", follow_view)
+	elif not follow_view:
+		push_warning("AlifeRendererManager: add the Shader Global alife_follow_view (bool) in the Project Settings: agents still follow the view")
 
 
 func _now() -> float:

@@ -17,7 +17,8 @@ func _init():
 	build_species(ALIFE_BUGSHEEP.new())
 	build_species(ALIFE_SPIDERCRAB.new())
 	build_species(ALIFE_CATRONAUTE.new())
-	
+	build_species(ALIFE_JELLYBEE.new())
+
 	
 	build_species(ALIFE_CATTLE.new())
 	build_species(ALIFE_NPC.new())
@@ -30,6 +31,7 @@ func _init():
 	build_species(ALIFE_WEAPON.new())
 	build_species(ALIFE_POWER_FRUIT.new())
 	build_species(ALIFE_SEEDBAG.new())
+	build_species(ALIFE_MONEY.new())
 
 
 

@@ -575,28 +575,82 @@ func Release_all_alife():
 #Species generation-------------------------------------------------------------------------------------------
 
 
-func init_default_species(worldd:WorldManager,alifem:AlifeManager):	
-	SpawnRandomAlife(3,10,2000,4) #glowberry5
-	SpawnRandomAlife(1,3) #TREE
+# Species ids (index in species_array)
+const SP_GRASS := 0
+const SP_TREE := 1
+const SP_CLOVERMOSS := 2
+const SP_GLOWBERRY := 3
+const SP_SPIKY := 4
+const SP_BUGSHEEP := 5
+const SP_SPIDERCRAB := 6
+const SP_JELLYBEE := 8
+
+@export_group("Default species")
+@export var warmup_ticks := 30          # glowberry + trees grow fast (speed 5000)
+@export var plants_ticks := 180         # spiky + grass settle before the moss
+@export var moss_ticks := 120           # moss spreads before the animals come
+@export var tree_batches := 4
+@export var trees_per_batch := 15
+@export var tree_batch_radius := 25.0
+@export var spiky_batches := 2
+@export var spiky_per_batch := 15
+@export var spiky_batch_radius := 8.0
+@export var jellybee_count := 10
+@export var jellybee_radius := 3.0      # how close to a flower they appear
+
+
+## nb agents of species alifeID within radius of center (center = null: a random spot).
+func SpawnAlifeAround(alifeID: int, nb: int, center, radius: float, e: float = 0.0, lc: int = 0) -> void:
+	var sp: ALIFE = species_array[alifeID]
+	if center == null:
+		var half := Vector3(world.size.x / 2, 0, world.size.z / 2)
+		center = sp.pick_random_position(half, half)
+	for n in nb:
+		var pos: Vector3 = sp.pick_random_position(Vector3(radius, 0, radius), Vector3(center.x, 0, center.z))
+		sp.Build_New_Life(pos, e if e != 0.0 else sp.seed_energy, lc)
+
+
+func init_default_species(worldd: WorldManager, alifem: AlifeManager):
+	var target := 0.0                      # sim_manager.total_time to wait for
+
+	# Wave 1: slow plants, grown fast
+	SpawnRandomAlife(SP_GLOWBERRY, 10, 2000, 4)
+	for b in tree_batches:
+		SpawnAlifeAround(SP_TREE, trees_per_batch, null, tree_batch_radius)
 	sim_manager.set_simulation_speed(5000)
-	await get_tree().create_timer(.5).timeout
+	target = sim_manager.total_time + warmup_ticks
+	while sim_manager.total_time < target:
+		await get_tree().process_frame
+
+	# Wave 2: spiky patches and grass
 	sim_manager.set_simulation_speed(100)
-	SpawnRandomAlife(0,3000,100,2) #GRASS
-	await get_tree().create_timer(3.0).timeout
-	#sim_manager.set_simulation_speed(10)
-	SpawnRandomAlife(2,1000,100,2) #clovermoss
-	#await get_tree().create_timer(10.0).timeout
-	#sim_manager.set_simulation_speed(5)
-	await get_tree().create_timer(2.0).timeout
-	SpawnRandomAlife(5,20,1000,2) #bugsheep 
-	SpawnRandomAlife(6,1) #spidercrab
+	for b in spiky_batches:
+		SpawnAlifeAround(SP_SPIKY, spiky_per_batch, null, spiky_batch_radius, 100, 2)
+	SpawnRandomAlife(SP_GRASS, 3000, 100, 2)
+	target = sim_manager.total_time + plants_ticks
+	while sim_manager.total_time < target:
+		await get_tree().process_frame
+
+	# Wave 3: moss
+	SpawnRandomAlife(SP_CLOVERMOSS, 1000, 100, 2)
+	target = sim_manager.total_time + moss_ticks
+	while sim_manager.total_time < target:
+		await get_tree().process_frame
+
+	# Wave 4: animals, jelly bees next to living spiky flowers
+	SpawnRandomAlife(SP_BUGSHEEP, 20, 1000, 2)
+	SpawnRandomAlife(SP_SPIDERCRAB, 1)
+	var spiky: ALIFE = species_array[SP_SPIKY]
+	var flowers := PackedInt32Array()
+	for j in spiky.entity_count:
+		if spiky.active_alife_array[j] == ACTIVE and spiky.alive_array[j] != 0:
+			flowers.append(j)
+	for n in jellybee_count:
+		var at = spiky.position_array[flowers[randi() % flowers.size()]] if flowers.size() > 0 else null
+		SpawnAlifeAround(SP_JELLYBEE, 1, at, jellybee_radius, 100, 0)
+
 	sim_manager.set_simulation_speed(1)
-	print("finished")
-
-	#SpawnRandomAlife(4,3) #spikyflower
-
-	#SpawnRandomAlife(6,1) #spidercrab
-
+	print("finished (tick %d)" % sim_manager.total_time)
 
 
 func init_species_from_codex(worldd:WorldManager,alifem:AlifeManager):

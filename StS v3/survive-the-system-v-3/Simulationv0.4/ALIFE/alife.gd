@@ -89,6 +89,9 @@ var interactable := false                    # true: the player's Action key loo
 var photosynthesis_on := false
 var photo_layer_y := 0
 var max_health := 100.0
+## Starving: while an agent's energy is at 0 or below, it loses this much health per
+## simulated second; at 0 health it dies (see starve()).
+var starve_damage := 5.0
 
 #rendering
 var sprite := preload("res://Alife/Plant/Grass/grass.png")
@@ -113,7 +116,7 @@ var caster_params := {}
 
 #sound
 var sounds = {}
-var sound_volumes = {}
+var sound_volumes
 #LIFECYCLE
 var growth_rate := 0.25
 var duplication_range := 15
@@ -565,9 +568,8 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 		#maintain cost
 		_energy += -0.6  * dt # - (side * side - side) *dt #* active_alife_array[i]
 		
-		#DEATH
-		if _energy < 0 :
-			alive_array[i] = 0
+		#DEATH: starving (energy at 0) costs health, no health left = dead
+		_energy = starve(i, _energy, dt)
 			
 		#Duplicate
 		if _energy >= 5:
@@ -1261,6 +1263,24 @@ func _sync_legacy_fields() -> void:
 	FIELD_velocity = fl.now_v
 	FIELD_v_diffused = fl.diffused_v
 	
+## Starving, for any species' tick (after its energy cost): energy at 0 or below costs
+## health (starve_damage per simulated second), and health at 0 kills the agent.
+## Returns the energy to keep (never below 0). Thread-safe: only agent i is touched.
+func starve(i: int, energy: float, step: float) -> float:
+	if energy > 0.0:
+		return energy
+	current_health[i] -= starve_damage * step
+	if current_health[i] <= 0.0:
+		current_health[i] = 0.0
+		alive_array[i] = 0
+	return 0.0
+
+
+## Is agent i starving right now (energy at 0)? For the player's hunger cues.
+func is_starving(i: int) -> bool:
+	return i < current_energy_array.size() and current_energy_array[i] <= 0.0
+
+
 ##########################################################################################
 #### callable interspecies
 ##########################################################################################

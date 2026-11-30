@@ -27,6 +27,7 @@ shader = ExtResource("4_uch6d")
 shader_parameter/wrap_center = Vector3(0, 0, 0)
 shader_parameter/world_size = Vector2(240, 240)
 shader_parameter/cloud_offset = Vector2(0, 0)
+shader_parameter/view_limit = 0.0
 shader_parameter/cloud_scale = 60.0
 shader_parameter/coverage = 0.45
 shader_parameter/softness = 0.12
@@ -56,6 +57,8 @@ world = NodePath("World")
 alifemanager = NodePath("AlifeManager")
 render_manager = NodePath("RendererManager")
 playercontrol = NodePath("Control/PlayerControl")
+pipelined_tick = true
+max_tick_delta = 0.5
 
 [node name="World" type="Node" parent="." unique_id=212681917 node_paths=PackedStringArray("controller", "renderer3D")]
 script = ExtResource("2_75l55")
@@ -167,6 +170,8 @@ alifemanager = NodePath("../AlifeManager")
 sim_manager = NodePath("..")
 controller = NodePath("../Control/PlayerControl")
 spawn_point = NodePath("../ArtefactManager/new_ship/spanwplace")
+interest_radius = 80.0
+max_agents_per_snapshot = 8000
 predict_own_agent = false
 correction_rate = 0.0
 metadata/_custom_type_script = "uid://cl7etd8s32kjr"

@@ -1,7 +1,8 @@
 shader_type spatial;
 // Fake clouds for the little-planet world.
-//  - A flat sheet at cloud height, bent down with distance exactly like the world
-//    (drop = d² / (2 × planet_radius)), so it curves over the planet and dips below the horizon.
+//  - A flat sheet at cloud height, bent onto the planet with exactly the same sphere as the
+//    world (curve(), like the sprites), and cut at the same horizon (planet_limit): never
+//    the same clouds twice (the wrapped copy from the far side of the world).
 //  - Procedural noise in WORLD coordinates, periodic on the world size: clouds stay put
 //    when the camera moves and tile seamlessly across the wrap-around borders.
 //  - A clear hole above the player so the top-down views are never blocked.
@@ -13,6 +14,7 @@ global uniform float planet_radius;              // the Shader Global you alread
 uniform vec3 wrap_center = vec3(0.0);            // camera.get_wrap_center(), set by the script
 uniform vec2 world_size = vec2(512.0);           // WorldWrap.size (x, z), set by the script
 uniform vec2 cloud_offset = vec2(0.0);           // wind drift, set by the script
+uniform float view_limit = 0.0;                  // the planet's visible radius (0 = none), set by the script
 
 group_uniforms shape;
 uniform float cloud_scale = 60.0;                // size of one cloud (world units)
@@ -35,6 +37,20 @@ uniform float fade_end = 220.0;
 
 varying vec2 v_xz;          // world position (before bending): where the noise is read
 varying float v_dist;       // horizontal distance to the view center
+
+
+// Same sphere as the world's curve(): touches the ground (y = 0) at wrap_center,
+// heights above the ground stay heights.
+vec3 curve(vec3 p) {
+	if (planet_radius <= 0.0) return p;
+	vec2 d = p.xz - wrap_center.xz;
+	float dist = length(d);
+	if (dist < 1e-5) return p;
+	float a = dist / planet_radius;
+	vec2 dir = d / dist;
+	vec3 up = vec3(dir.x * sin(a), cos(a), dir.y * sin(a));
+	return vec3(wrap_center.x, -planet_radius, wrap_center.z) + up * (planet_radius + p.y);
+}
 
 
 float hash(vec2 p) {
@@ -84,11 +100,9 @@ void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_xz = wp.xz;
 	v_dist = length(wp.xz - wrap_center.xz);
-	// Same bend as the world. The node is only moved (no rotation / scale), so the
-	// world-space drop is also the local one.
-	if (planet_radius > 0.0) {
-		VERTEX.y -= v_dist * v_dist / (2.0 * planet_radius);
-	}
+	// Same bend as the world (a sphere). The node is only moved (no rotation / scale):
+	// local = world - its position.
+	VERTEX = curve(wp) - MODEL_MATRIX[3].xyz;
 }
 
 
@@ -104,6 +118,10 @@ void fragment() {
 
 	float a = dens * opacity;
 	a *= 1.0 - smoothstep(fade_start, fade_end, v_dist);            // far: fade out
+	if (view_limit > 0.0) {
+		// Past the planet's horizon: the wrapped copy of nearer clouds, never shown
+		a *= 1.0 - smoothstep(view_limit * 0.85, view_limit, v_dist);
+	}
 	if (clear_radius > 0.0) {
 		a *= smoothstep(clear_radius, clear_radius * 2.0, v_dist);   // near: hole above the player
 	}

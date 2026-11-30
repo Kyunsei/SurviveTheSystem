@@ -630,6 +630,7 @@ func _attack(pl: Pilot) -> void:
 	pl.attack_basis = Basis(right * width, Vector3.UP * height, fwd * length)
 
 	var hits := _agents_in_box(origin, right, fwd, sp, i, width, length, height)
+	var hurt: Array = []                      # the ones that really lost health
 	for h in hits:
 		var hsp = h[0]
 		var j: int = h[1]
@@ -637,13 +638,16 @@ func _attack(pl: Pilot) -> void:
 		var taken := damage
 		if "damage_reduction" in hsp:
 			taken = maxf(damage - hsp.damage_reduction, 0.0)   # armour: flat reduction
+		if taken <= 0.0:
+			continue                                  # armour: no damage, no hurt effect
 		var b: float = before - taken
 		hsp.current_health[j] = maxf(b, 0.0)
 		DamageEffects.hit(hsp, j, before - hsp.current_health[j])   # flash + number
 		hsp.on_damaged(j, sp, i)
+		hurt.append(h)
 		if attack_kills_at_zero and b <= 0.0:
 			hsp.alive_array[j] = 0                    # the simulation handles the corpse
-	attacked.emit(pl, hits)
+	attacked.emit(pl, hurt)                       # (hurt sounds: only those that took damage)
 
 
 ## Every living agent whose position is inside the box (wrap-aware), except the attacker.

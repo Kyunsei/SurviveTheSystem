@@ -106,6 +106,7 @@ var _snap_corr := 0
 var _snap_energy := -1.0                      # host: energy of the agent the snapshot is for
 var _snap_eat := 255                          # host: its eat progress 0..254 (255 = not eating)
 var _snap_charge := 255                       # host: its throw charge 0..254 (255 = none)
+var _snap_hp := 255                           # host: its health 0..254 of its max (255 = none)
 var _linked: Array = []                       # client: carry links set from the last snapshot
 var _hist_seq := PackedInt32Array()           # input seq -> predicted position after it
 var _hist_pos := PackedVector3Array()
@@ -514,13 +515,15 @@ func _refresh_ui() -> void:
 #   u16 corrections: goes up each time the host refused this client's position
 #   per species block: u8 species id, u16 n, then n agents of 15 bytes:
 #     u32 host index, u16 x, u16 z, u16 y (quantized over the world size),
-#     u8 size x10, u8 life stage, u8 state (active state | alive << 3), u16 color 4:4:4
+#     u8 size x10, u8 life stage, u8 state (active state | alive << 3 | action << 4),
+#     u16 color 4:4:4
 const AGENT_BYTES := 15
 ##   f32 energy of your own agent (-1: none), for your energy bar
-##   u8 its eat progress, u8 its throw charge (0..254, 255 = not held), u16 0
+##   u8 its eat progress, u8 its throw charge (0..254, 255 = not held),
+##   u8 its health (0..254 of its max, 255 = none), u8 0
 ## After the species blocks:
 ##   u16 carry links, each: u8 item species, u32 item index, u8 carrier species, u32 carrier
-##       index (who carries what: held models, held items following their carrier)
+##       index, u8 item fill 0..254 (255 = none: e.g. a vacuum's tank, for its bar)
 ##   u16 noisy agents, each: u8 species, u32 index (objects making their noise now:
 ##       e.g. a vacuum that is on; only species with is_noisy())
 const HEADER_BYTES := 28
@@ -558,6 +561,7 @@ func _host_send_snapshots() -> void:
 		_snap_energy = -1.0
 		_snap_eat = 255
 		_snap_charge = 255
+		_snap_hp = 255
 		if slot >= 0 and slot < pilots.pilots.size() and pilots.pilots[slot] != null:
 			var pl: Pilot = pilots.pilots[slot]
 			_snap_energy = pl.species.current_energy_array[pl.index]   # its energy bar
@@ -565,6 +569,9 @@ func _host_send_snapshots() -> void:
 				_snap_eat = roundi(clampf(pl.eat_progress, 0.0, 1.0) * 254.0)   # its eat circle
 			if pl.charging:
 				_snap_charge = roundi(clampf(pl.charge, 0.0, 1.0) * 254.0)      # its throw bar
+			var mh: float = pl.species.current_max_health[pl.index]
+			if mh > 0.0:
+				_snap_hp = roundi(clampf(pl.species.current_health[pl.index] / mh, 0.0, 1.0) * 254.0)
 			center = pl.position()
 			ack = pl.input.seq
 			if pl.net_allow:
@@ -655,7 +662,8 @@ func _pack(lists: Array, total: int, ack := 0) -> PackedByteArray:
 	raw.encode_float(20, _snap_energy)
 	raw.encode_u8(24, _snap_eat)
 	raw.encode_u8(25, _snap_charge)
-	raw.encode_u16(26, 0)
+	raw.encode_u8(26, _snap_hp)
+	raw.encode_u8(27, 0)
 	var ws := WorldWrap.size
 	var q := Vector3(65535.0 / maxf(ws.x, 0.001), 65535.0 / maxf(ws.y, 0.001),
 			65535.0 / maxf(ws.z, 0.001))
@@ -676,7 +684,8 @@ func _pack(lists: Array, total: int, ack := 0) -> PackedByteArray:
 			raw.encode_u16(o + 8, clampi(roundi(p.y * q.y), 0, 65535))
 			raw.encode_u8(o + 10, clampi(roundi(sp.current_size[i] * 10.0), 0, 255))
 			raw.encode_u8(o + 11, clampi(sp.current_life_state[i], 0, 255))
-			raw.encode_u8(o + 12, (sp.active_alife_array[i] & 7) | (int(sp.alive_array[i] != 0) << 3))
+			raw.encode_u8(o + 12, (sp.active_alife_array[i] & 7) | (int(sp.alive_array[i] != 0) << 3)
+					| ((sp.current_action[i] & 15) << 4))   # action: tree shadows, attack visuals
 			raw.encode_u16(o + 13, sp.color_packed[i] & 0xFFFF)
 			o += AGENT_BYTES
 	raw.append_array(_pack_links())
@@ -768,6 +777,7 @@ func client_snapshot(bytes: PackedByteArray) -> void:
 			sp.current_life_state[l] = life
 			sp.alive_array[l] = 1 if st & 8 != 0 else 0
 			sp.active_alife_array[l] = maxi(st & 7, 1)
+			sp.current_action[l] = (st >> 4) & 15          # photo range (canopy shadow), moves
 			sp.color_packed[l] = col
 
 		# Not in this snapshot: died, or out of our area
@@ -797,6 +807,8 @@ func client_snapshot(bytes: PackedByteArray) -> void:
 		var charge := raw.decode_u8(25)
 		controller.remote_eat = -1.0 if eat == 255 else eat / 254.0
 		controller.remote_charge = -1.0 if charge == 255 else charge / 254.0
+		var hp := raw.decode_u8(26)
+		controller.remote_hp = -1.0 if hp == 255 else hp / 254.0
 	_client_authority_state(raw.decode_u8(16), raw.decode_u16(18))
 	if not _authority_on:
 		_reconcile(raw.decode_u32(12))        # host moves us: prediction + correction
@@ -817,11 +829,17 @@ func _pack_links() -> PackedByteArray:
 			continue
 		var it := am.split_cid(item_id)
 		var o := b.size()
-		b.resize(o + 10)
+		b.resize(o + 11)
 		b.encode_u8(o, it[0].species_id)
 		b.encode_u32(o + 1, it[1])
 		b.encode_u8(o + 5, cr[0].species_id)
 		b.encode_u32(o + 6, cr[1])
+		var fill := 255
+		if it[0].has_method("fill_ratio"):
+			var r: float = it[0].fill_ratio(it[1])
+			if r >= 0.0:
+				fill = roundi(clampf(r, 0.0, 1.0) * 254.0)
+		b.encode_u8(o + 10, fill)
 		n += 1
 	b.encode_u16(0, n)
 	return b
@@ -858,18 +876,22 @@ func _read_links(raw: PackedByteArray, o: int) -> void:
 			l[2].holding[l[3]] = -1
 	_linked.clear()
 	am.carriers.clear()
+	for sp in am.species_array:
+		sp.set_meta("net_fill", {})               # held items' fill, read by HeldSceneManager
 	if raw.size() < o + 2:
 		return
 	var n := raw.decode_u16(o)
 	o += 2
+	var link_end := o + n * 11
 	for k in n:
-		if raw.size() < o + 10:
+		if raw.size() < o + 11:
 			return
 		var isp := raw.decode_u8(o)
 		var ii := raw.decode_u32(o + 1)
 		var csp := raw.decode_u8(o + 5)
 		var ci := raw.decode_u32(o + 6)
-		o += 10
+		var fill := raw.decode_u8(o + 10)
+		o += 11
 		if isp >= _maps.size() or csp >= _maps.size():
 			continue
 		var ie = _maps[isp].get(ii)
@@ -882,11 +904,14 @@ func _read_links(raw: PackedByteArray, o: int) -> void:
 		var cl: int = ce["l"]
 		if il >= item_sp.held_by.size() or cl >= carrier_sp.holding.size():
 			continue                              # arrays grow at the next update: next snapshot
+		if fill != 255:
+			(item_sp.get_meta("net_fill") as Dictionary)[il] = fill / 254.0
 		item_sp.held_by[il] = am.cid(carrier_sp, cl)
 		carrier_sp.holding[cl] = am.cid(item_sp, il)
 		am.carriers.append(am.cid(carrier_sp, cl))
 		_linked.append([item_sp, il, carrier_sp, cl])
 
+	o = link_end                                  # (links skipped above end here too)
 	# Noisy objects: SoundManager reads sp.get_meta("net_noisy") on a client
 	for sp in am.species_array:
 		sp.set_meta("net_noisy", {})

@@ -21,7 +21,7 @@ var scatter_when_full := true                # tree full: the new fruit lands on
 											 # just outside the tree's photo range (no shade on it)
 var scatter_extra := 3.0                     # random extra distance beyond the photo range (world units)
 var ripe_fruits_fall := true                 # (scatter_when_full off) tree full: oldest fruit falls
-var fruit_height_min := 0.15                 # branches zone, in fractions of the tree height
+var fruit_height_min := 0.25                 # branches zone, in fractions of the tree height
 var fruit_height_max := 0.45
 var fruit_spread := 0.3                     # how far out in the branches (1 = sprite edge)
 var damage_drop_chance := 1.0 #5                # chance each fruit falls when the tree is hit

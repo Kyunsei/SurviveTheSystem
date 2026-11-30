@@ -28,6 +28,7 @@ shader = ExtResource("6_7gkeh")
 shader_parameter/wrap_center = Vector3(0, 0, 0)
 shader_parameter/world_size = Vector2(240, 240)
 shader_parameter/cloud_offset = Vector2(0, 0)
+shader_parameter/view_limit = 0.0
 shader_parameter/cloud_scale = 60.0
 shader_parameter/coverage = 0.45
 shader_parameter/softness = 0.12

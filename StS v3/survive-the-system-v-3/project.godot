@@ -329,3 +329,7 @@ bend_zone_count={
 "type": "int",
 "value": 0
 }
+alife_follow_view={
+"type": "bool",
+"value": false
+}

@@ -72,6 +72,30 @@ signal agent_dashed(species, index: int)
 ## While dead: the free camera's key guide (FlyCamera overlay, bottom right) is shown.
 @export var show_free_camera_help := true
 
+@export_group("Credits")
+## Each player's wallet starts with this (Wallet: credits per player, kept by the host).
+@export var starting_credits := 4000.0
+## Credits counter on screen (top right, under the Settings button) while you play an agent.
+@export var show_credits := true
+## Its distance from the top of the screen (pixels): room for the Settings button above it.
+@export var credits_top := 48.0
+## Species of the coin dropped where a played character dies, holding all its credits
+## (empty = nothing dropped, the credits are just lost). See ALIFE_MONEY.
+@export var money_species := "MONEY"
+## The dropped credits are split into coins worth at most this (0 = one coin with all).
+@export var money_max_coin := 100.0
+## Scattered around where it died, this wide (world units; wider for many coins).
+@export var money_drop_radius := 1.0
+
+@export_group("Hunger")
+## While your agent starves (energy at 0, losing health): the energy bar flashes red and
+## starving_text shows next to it.
+@export var show_hunger := true
+@export var starving_text := "Starving!"
+## While you lose health (starving, hits): the screen's edges pulse red.
+@export var hurt_vignette := true
+@export var vignette_color := Color(0.85, 0.0, 0.0, 0.45)
+
 @export_group("Talk prompt")
 ## Small text above an NPC you can talk to (the outlined one, in Action range).
 @export var show_talk_prompt := true
@@ -125,6 +149,10 @@ var remote_index := -1
 ## Network client: our eat circle / throw charge, from the host's snapshots (-1 = none).
 var remote_eat := -1.0
 var remote_charge := -1.0
+## Network client: our health 0..1, from the host's snapshots (-1 = unknown).
+var remote_hp := -1.0
+var _hp := Control.new()                     # the row of diamonds
+var _hp_shown := -2.0                        # ratio last drawn (redraw only on change)
 var _eat_smooth := 0.0                       # client: the circle eases between snapshots
 var _seq := 0
 var _highlighted_machine = null
@@ -155,6 +183,11 @@ var _death_box := VBoxContainer.new()
 var _dead_species := ""                      # species_name of the agent that died
 var _saved_overlay := -1                     # camera.show_overlay before death (-1 = not saved)
 var _hints := HBoxContainer.new()
+var _credits_label := Label.new()
+var _starve_label := Label.new()
+var _vignette := TextureRect.new()
+var _last_hp := -1.0                         # health last frame (losing it: the red edges)
+var _hurt_time := 0.0                        # > 0: lost health recently
 var _hints_sig := ""                         # current content, to rebuild only on change
 
 
@@ -168,9 +201,14 @@ func _ready() -> void:
 	_build_status()
 	_build_hitbox()
 	_build_hints()
+	_build_hp()
 	_build_eat_circle()
 	_build_talk_prompt()
 	_build_death_screen()
+	_build_credits()
+	_build_hunger()
+	Wallet.starting_credits = starting_credits
+	Wallet.net_node = self                       # sends each client its own credits
 	if pilots == null and alifemanager != null:
 		pilots = PilotSystem.ensure(alifemanager)
 	_connect_pilot_signals()
@@ -181,7 +219,9 @@ func _connect_pilot_signals() -> void:
 	if pilots == null:
 		return
 	pilots.pilot_removed.connect(_on_pilot_removed)
+	pilots.pilot_removed.connect(_drop_money)    # any player who dies drops its credits
 	pilots.picked_up.connect(_on_picked_up)
+	pilots.picked_up.connect(_collect_money)     # any player picking up a coin
 	pilots.dropped.connect(_on_dropped)
 	pilots.thrown.connect(_on_thrown)
 	pilots.item_landed.connect(_on_item_landed)
@@ -192,6 +232,145 @@ func _connect_pilot_signals() -> void:
 func _on_pilot_removed(pl: Pilot) -> void:
 	if pl == pilot:
 		_end_control()                           # released, or the agent died
+
+
+# --- Credits: per player, dropped at death as a coin --------------------------------
+
+func _authority() -> bool:
+	return not multiplayer.has_multiplayer_peer() \
+			or multiplayer.multiplayer_peer is OfflineMultiplayerPeer or multiplayer.is_server()
+
+
+## Host / solo: a played character died (not released): its credits fall where it died.
+func _drop_money(pl: Pilot) -> void:
+	if not _authority():
+		return
+	var sp = pl.species
+	var i := pl.index
+	if sp == null or i < 0 or i >= sp.entity_count:
+		return
+	if sp.alive_array[i] != 0 and sp.active_alife_array[i] != 0:
+		return                                   # released with C: keeps its credits
+	var amount := Wallet.get_credits(pl.peer_id)
+	Wallet.set_credits(pl.peer_id, 0.0)
+	if amount <= 0.0 or money_species == "":
+		return
+	var at: Vector3 = sp.position_array[i]
+	alifemanager.when_free(_spawn_money.bind(at, amount))   # arrays may be busy (a tick)
+
+
+func _spawn_money(at: Vector3, amount: float) -> void:
+	var msp = alifemanager.codex.species.get(money_species)
+	if msp == null or not msp.has_method("drop_coins"):
+		push_warning("PlayerController: no money species %s (add ALIFE_MONEY to the codex): %d credits lost" % [money_species, roundi(amount)])
+		return
+	var made: Array[int] = msp.drop_coins(at, amount, money_max_coin, money_drop_radius)
+	print("%d credits dropped as %d coins" % [roundi(amount), made.size()])
+
+
+## Host / solo: a coin picked up goes into that player's wallet, and disappears.
+func _collect_money(pl: Pilot, isp, j: int) -> void:
+	if not _authority() or not isp.has_method("collect_amount"):
+		return
+	var amount: float = isp.collect_amount(j)
+	Wallet.add(pl.peer_id, amount)
+	alifemanager.unlink(isp, j)                  # out of the hands first
+	isp.Remove_Life(j)
+	print("%s #%d picked up %d credits" % [pl.species.species_name, pl.index, roundi(amount)])
+
+
+## Client: our credits, from the host.
+@rpc("authority", "call_remote", "reliable")
+func _net_credits(value: float) -> void:
+	Wallet.receive(value)
+
+
+func _build_credits() -> void:
+	# Top right, growing to the left (the number can get longer)
+	_credits_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+	_credits_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_credits_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_credits_label.offset_top = credits_top
+	_credits_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_credits_label.add_theme_font_size_override("font_size", 16)
+	_credits_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	_credits_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_credits_label.add_theme_constant_override("outline_size", 4)
+	_credits_label.visible = false
+	_layer.add_child(_credits_label)
+
+
+# --- Hunger: starving / losing health cues ------------------------------------------
+
+func _build_hunger() -> void:
+	# Red screen edges: a radial gradient, clear in the middle
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 0))
+	g.set_offset(0, 0.55)
+	g.set_color(1, Color(1, 1, 1, 1))
+	g.set_offset(1, 1.0)
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 256
+	tex.height = 256
+	_vignette.texture = tex
+	_vignette.stretch_mode = TextureRect.STRETCH_SCALE
+	_vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vignette.visible = false
+	_layer.add_child(_vignette)
+	_layer.move_child(_vignette, 0)              # under the rest of the HUD
+	_vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	_starve_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_starve_label.add_theme_font_size_override("font_size", 12)
+	_starve_label.add_theme_color_override("font_color", Color(1.0, 0.3, 0.25))
+	_starve_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_starve_label.add_theme_constant_override("outline_size", 4)
+	_starve_label.visible = false
+	_layer.add_child(_starve_label)
+
+
+func _update_hunger(delta: float) -> void:
+	var on := is_controlling()
+	var starving := false
+	if on:
+		var sp = controlled_species
+		var i := controlled_index
+		starving = i < sp.current_energy_array.size() and sp.current_energy_array[i] <= 0.0
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 6.0)
+
+	# Losing health (starving, hits): the red edges for a moment after each loss
+	var hp := _hp_value() if on else -1.0
+	if hp >= 0.0 and _last_hp >= 0.0 and hp < _last_hp - 0.0001:
+		_hurt_time = 0.6
+	_last_hp = hp
+	_hurt_time = maxf(_hurt_time - delta, 0.0)
+	_vignette.visible = hurt_vignette and on and _hurt_time > 0.0
+	if _vignette.visible:
+		var c := vignette_color
+		c.a *= (0.55 + 0.45 * pulse) * clampf(_hurt_time / 0.3, 0.0, 1.0)
+		_vignette.modulate = c
+
+	# Starving: the energy bar flashes red, the text next to it
+	_bar_bg.color = Color(0.75, 0.05, 0.05, 0.45 + 0.45 * pulse) if starving and show_hunger \
+			else Color(0, 0, 0, 0.6)
+	_starve_label.visible = show_hunger and starving and _bar_bg.visible and starving_text != ""
+	if _starve_label.visible:
+		_starve_label.text = starving_text
+		_starve_label.reset_size()
+		_starve_label.modulate.a = 0.6 + 0.4 * pulse
+		_starve_label.position = (_bar_bg.position + Vector2(_bar_bg.size.x + 5.0,
+				(_bar_bg.size.y - _starve_label.size.y) * 0.5)).round()
+
+
+func _update_credits() -> void:
+	_credits_label.visible = show_credits and is_controlling()
+	if _credits_label.visible:
+		_credits_label.text = "◆ %d credits" % roundi(Wallet.mine())
 
 
 func _on_picked_up(pl: Pilot, isp, j: int) -> void:
@@ -395,7 +574,10 @@ func _process(delta: float) -> void:
 		camera.first_person_eye_height = q.y * sp.current_size[controlled_index] * eye_ratio
 	_update_machine_highlight()
 	_update_energy_bar()
-	_update_eat_circle()                         # after the bar: it sits just above it
+	_update_hp()                                 # after the bar: the diamonds sit above it
+	_update_credits()
+	_update_hunger(delta)
+	_update_eat_circle()                         # above the bar (and the diamonds)
 	_update_talk_prompt()
 	_update_arrow()
 	_update_status()
@@ -724,7 +906,7 @@ func _update_hitbox(delta: float) -> void:
 	_hitbox_time -= delta
 	# Drawn where the attack happened, at its copy near the view, on the planet
 	var center := camera.get_wrap_center()
-	var p := WorldWrap.curve(WorldWrap.nearest_image(_atk_origin, center), center)
+	var p := WorldWrap.agent_view(_atk_origin, center)
 	_hitbox.global_transform = Transform3D(_atk_basis, p)
 	_hitbox.visible = true
 
@@ -842,7 +1024,7 @@ func _update_arrow() -> void:
 	var angle := atan2(facing.x, facing.z)
 	var basis := Basis(Vector3.UP, angle).scaled(Vector3.ONE * s)
 	var center := camera.get_wrap_center()
-	var p := WorldWrap.curve(WorldWrap.nearest_image(alifemanager.visual_position(sp, i), center), center)
+	var p := WorldWrap.agent_view(alifemanager.visual_position(sp, i), center)
 	_arrow.global_transform = Transform3D(basis, p + Vector3(0.0, 0.03, 0.0))
 	_arrow.visible = true
 
@@ -883,13 +1065,93 @@ func _update_energy_bar() -> void:
 	var q: Vector2 = (sp.renderer3D.multimesh.mesh as QuadMesh).size
 	var size: float = sp.current_size[i]
 	var center := camera.get_wrap_center()
-	var foot := WorldWrap.curve(WorldWrap.nearest_image(alifemanager.visual_position(sp, i), center), center)
+	var foot := WorldWrap.agent_view(alifemanager.visual_position(sp, i), center)
 	var above: Vector3 = foot + Vector3(0.0, q.y * size + 0.2, 0.0)
 	if cam.is_position_behind(above):
 		_bar_bg.visible = false
 		return
 	_bar_bg.position = cam.unproject_position(above) - Vector2(_bar_bg.size.x * 0.5, _bar_bg.size.y)
 	_bar_bg.visible = true
+
+
+# --- Health (diamonds above the energy bar) ------------------------------------------
+
+@export_group("Health")
+@export var show_health := true
+@export var hp_diamonds := 10                    # one diamond = max health / this
+@export var hp_diamond_size := Vector2(7, 9)     # pixels (width, height)
+@export var hp_gap := 1.0
+@export var hp_color := Color(1.0, 0.25, 0.3)
+@export var hp_empty_color := Color(0.0, 0.0, 0.0, 0.55)
+@export var hp_outline_color := Color(1.0, 1.0, 1.0, 0.6)
+
+
+func _build_hp() -> void:
+	_hp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hp.visible = false
+	_hp.draw.connect(_draw_hp)
+	_layer.add_child(_hp)
+
+
+## Health 0..1 of the agent we play: ours (solo / host), else what the host sent (client).
+func _hp_value() -> float:
+	if pilot != null:
+		var sp = pilot.species
+		var i := pilot.index
+		var m: float = sp.current_max_health[i]
+		return clampf(sp.current_health[i] / m, 0.0, 1.0) if m > 0.0 else -1.0
+	return remote_hp if is_net_client() else -1.0
+
+
+func _update_hp() -> void:
+	var ratio := _hp_value()
+	if not show_health or ratio < 0.0 or not _bar_bg.visible:
+		_hp.visible = false
+		return
+	var n := maxi(hp_diamonds, 1)
+	_hp.size = Vector2(n * hp_diamond_size.x + (n - 1) * hp_gap, hp_diamond_size.y) + Vector2(2, 2)
+	# Centered just above the energy bar
+	_hp.position = Vector2(_bar_bg.position.x + _bar_bg.size.x * 0.5 - _hp.size.x * 0.5,
+			_bar_bg.position.y - _hp.size.y - 2.0).round()
+	_hp.visible = true
+	if absf(ratio - _hp_shown) > 0.001:
+		_hp_shown = ratio
+		_hp.queue_redraw()
+
+
+## n diamonds, filled from the left; the last one partly (cut vertically).
+func _draw_hp() -> void:
+	var n := maxi(hp_diamonds, 1)
+	var w := hp_diamond_size.x
+	var h := hp_diamond_size.y
+	var fill := clampf(_hp_shown, 0.0, 1.0) * n
+	for k in n:
+		var left := 1.0 + k * (w + hp_gap)
+		var cx := left + w * 0.5
+		var cy := 1.0 + h * 0.5
+		var shape := PackedVector2Array([Vector2(cx, cy - h * 0.5), Vector2(left + w, cy),
+				Vector2(cx, cy + h * 0.5), Vector2(left, cy)])
+		_hp.draw_colored_polygon(shape, hp_empty_color)
+		var f := clampf(fill - k, 0.0, 1.0)
+		if f >= 1.0:
+			_hp.draw_colored_polygon(shape, hp_color)
+		elif f > 0.0:
+			_hp.draw_colored_polygon(_diamond_cut(left, cx, cy, w, h, left + f * w), hp_color)
+		var outline := shape.duplicate()
+		outline.append(shape[0])
+		_hp.draw_polyline(outline, hp_outline_color, 1.0)
+
+
+## The part of a diamond left of x = cut.
+func _diamond_cut(left: float, cx: float, cy: float, w: float, h: float, cut: float) -> PackedVector2Array:
+	var hw := w * 0.5
+	var hh := h * 0.5
+	if cut <= cx:
+		var dy := (cut - left) / hw * hh
+		return PackedVector2Array([Vector2(left, cy), Vector2(cut, cy - dy), Vector2(cut, cy + dy)])
+	var dy2 := (left + w - cut) / hw * hh
+	return PackedVector2Array([Vector2(left, cy), Vector2(cx, cy - hh), Vector2(cut, cy - dy2),
+			Vector2(cut, cy + dy2), Vector2(cx, cy + hh)])
 
 
 # --- Eat circle (above the energy bar, fills while eat is held) ---------------------
@@ -918,7 +1180,8 @@ func _update_eat_circle() -> void:
 		# Client: the host's value arrives ~15 times a second: ease toward it (no steps)
 		_eat_smooth = lerpf(_eat_smooth, e, clampf(get_process_delta_time() * 12.0, 0.0, 1.0))
 	# Centered above the energy bar
-	var above_bar := _bar_bg.position + Vector2(_bar_bg.size.x * 0.5, -eat_circle_radius - 6.0)
+	var top := _hp.position.y if _hp.visible else _bar_bg.position.y
+	var above_bar := Vector2(_bar_bg.position.x + _bar_bg.size.x * 0.5, top - eat_circle_radius - 6.0)
 	_eat_circle.position = above_bar - _eat_circle.size * 0.5
 	_eat_circle.visible = true
 	_eat_circle.queue_redraw()
@@ -985,7 +1248,7 @@ func _update_talk_prompt() -> void:
 	# Just above the NPC's head, at its copy near the view, on the planet
 	var q: Vector2 = (sp.renderer3D.multimesh.mesh as QuadMesh).size
 	var center := camera.get_wrap_center()
-	var foot := WorldWrap.curve(WorldWrap.nearest_image(alifemanager.visual_position(sp, i), center), center)
+	var foot := WorldWrap.agent_view(alifemanager.visual_position(sp, i), center)
 	var above: Vector3 = foot + Vector3(0.0, q.y * sp.current_size[i] + 0.3, 0.0)
 	if cam.is_position_behind(above):
 		_talk_label.visible = false

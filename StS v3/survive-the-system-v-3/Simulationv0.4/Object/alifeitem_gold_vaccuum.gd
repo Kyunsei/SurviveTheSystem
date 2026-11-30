@@ -22,6 +22,9 @@ var ignore_species: Array[String] = ["CATRONAUTE", "VACUUM"]   # never sucked
 var suck_dead := true                # corpses too
 var only_carriable := true           # respects the species' can_be_carried (no grown trees)
 var debug_aoe := true               # draw the suck cone while held (green = on, grey = off)
+var suck_anim := true                # sucked agents fly into the nozzle, shrinking (else: gone at once)
+var suck_anim_time := 0.3            # seconds of that flight
+var suck_swirl := 0.6                # how much they spiral on the way (0 = straight)
 
 # Per vacuum
 var is_on := PackedByteArray()
@@ -29,6 +32,7 @@ var durability := PackedFloat32Array()
 var stored_count := PackedInt32Array()
 var stored_biomass := PackedFloat32Array()
 var _last_suck := PackedFloat64Array()
+var _flying: Array = []              # being sucked in: {sp, j, from, size, t0, vac, to}
 
 
 func _init() -> void:
@@ -136,6 +140,7 @@ func Build_New_Life(pos: Vector3, e: float = seed_energy, lc := 0, col := Color(
 func Build_and_remove_pendings():
 	super()
 	_ensure_vacuum_arrays()
+	_update_flying()
 	var now := Time.get_ticks_msec() / 1000.0
 	for i in entity_count:
 		if is_on[i] == 0:
@@ -215,6 +220,24 @@ func _suck(i: int) -> void:
 				continue                         # outside the cone
 			if check_carry and not sp.can_be_carried(j):
 				continue
+
+			# Money: straight into the holder's wallet. Not in the tank (no capacity, no
+			# durability). Held by the AI (no wallet): coins are left alone.
+			if sp.has_method("collect_amount"):
+				var peer := _holder_peer(hsp, hi)
+				if peer < 0:
+					continue
+				var v: float = sp.collect_amount(j)
+				Wallet.add(peer, v)
+				print("VACUUM #%d sucked a coin: +%d credits" % [i, roundi(v)])
+				sucked.emit(i, sp, j)
+				if taken == 0:
+					_sound("suck", i)
+				_take(i, sp, j)
+				taken += 1
+				if taken >= max_per_suck:
+					return
+				continue
 			if capacity >= 0 and stored_count[i] >= capacity:
 				print("VACUUM #%d tank full (%s): switching off" % [i, _tank_text(i)])
 				_sound("full", i)
@@ -229,8 +252,7 @@ func _suck(i: int) -> void:
 			sucked.emit(i, sp, j)
 			if taken == 0:
 				_sound("suck", i)                # once per burst, not per agent
-			alifemanager.unlink(sp, j)
-			sp.Remove_Life(j)
+			_take(i, sp, j)
 			durability[i] -= durability_per_suck
 			if durability[i] <= 0.0:
 				_break(i)
@@ -238,6 +260,78 @@ func _suck(i: int) -> void:
 			taken += 1
 			if taken >= max_per_suck:
 				return
+
+
+## The player holding the vacuum (its network peer: 1 = solo / host), -1 for an AI holder.
+func _holder_peer(hsp, hi: int) -> int:
+	if "pilot_id" in hsp and hi < hsp.pilot_id.size() and hsp.pilot_id[hi] >= 0:
+		var pl = hsp.get_pilot(hi)
+		if pl != null:
+			return pl.peer_id
+	return -1
+
+
+# --- Sucking animation ---------------------------------------------------------------
+# A sucked agent (already counted in the tank / wallet) isn't removed at once: it flies
+# into the nozzle, faster and faster, spiralling a little and shrinking, then it's removed.
+# Meanwhile it's FLYING (state 4): out of its species' AI, not picked or sucked again.
+# Clients see it too (its position and size are in the snapshots).
+
+## Agent j of sp goes into vacuum i: animated, or gone at once.
+func _take(i: int, sp, j: int) -> void:
+	alifemanager.unlink(sp, j)
+	if not suck_anim or suck_anim_time <= 0.0:
+		sp.Remove_Life(j)
+		return
+	sp.active_alife_array[j] = AlifeManager.FLYING
+	sp.current_velocity[j] = Vector3.ZERO
+	var c := _cone(i)
+	_flying.append({"sp": sp, "j": j, "from": sp.position_array[j], "size": sp.current_size[j],
+			"t0": Time.get_ticks_msec() / 1000.0, "vac": i,
+			"to": c[0] if not c.is_empty() else sp.position_array[j]})
+
+
+## Every tick (arrays free): move / shrink the flying ones, remove the arrived ones.
+func _update_flying() -> void:
+	if _flying.is_empty():
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	var ws: Vector3 = world.size
+	var wx: bool = world.border_type_x == world.Border.WRAP
+	var wz: bool = world.border_type_z == world.Border.WRAP
+	for f in _flying.duplicate():
+		var sp = f["sp"]
+		var j: int = f["j"]
+		if j >= sp.entity_count or sp.active_alife_array[j] != AlifeManager.FLYING:
+			_flying.erase(f)                      # removed meanwhile (eaten, reset...)
+			continue
+		var t := (now - float(f["t0"])) / suck_anim_time
+		if t >= 1.0:
+			sp.current_size[j] = f["size"]       # its slot will be reused: size back
+			sp.Remove_Life(j)                    # in the tank: gone
+			_flying.erase(f)
+			continue
+		# The nozzle moves with the holder: follow it while the vacuum is held
+		var vac: int = f["vac"]
+		if vac < entity_count and active_alife_array[vac] != 0 and held_by[vac] != -1:
+			var c := _cone(vac)
+			if not c.is_empty():
+				f["to"] = c[0]
+		var from: Vector3 = f["from"]
+		var d: Vector3 = f["to"] - from
+		if wx: d.x -= ws.x * roundf(d.x / ws.x)  # through the border, the short way
+		if wz: d.z -= ws.z * roundf(d.z / ws.z)
+		var e := t * t                            # slow, then faster: sucked in
+		var p := from + d * e
+		if suck_swirl > 0.0 and d.length_squared() > 1e-6:
+			# A little spiral around the line, fading as it reaches the nozzle
+			var side := d.cross(Vector3.UP).normalized()
+			var a := t * TAU * 1.5
+			p += (side * cos(a) + Vector3.UP * sin(a)) * suck_swirl * (1.0 - t) * 0.5
+		sp.position_array[j] = alifemanager.keep_in_world(p)
+		sp.current_size[j] = maxf(float(f["size"]) * (1.0 - e), 0.05)
+		if sp.has_method("mark_moved"):
+			sp.mark_moved(j)
 
 
 ## "12/50 (24%)", or "12" with an endless tank.

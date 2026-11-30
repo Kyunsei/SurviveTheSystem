@@ -4,19 +4,21 @@ extends Machine
 ##
 ## Near the shop (ring on the ground), with the Action key:
 ##   carrying a vacuum (or anything with empty_tank): its tank is emptied into credits
+##   carrying a coin (ALIFE_MONEY):                   its value into your wallet
 ##   carrying any other agent:                        sold, its biomass becomes credits
 ##   empty hands:                                     opens the shop menu (click to buy)
 ## A bought item appears in front of the shop (or at spawn_point, or in your hands).
 ## Follows the view like every machine (inside a ship with follow_view: same setting).
 ##
-## Credits are shared by every shop (one bank), see Shop.credits.
+## Credits belong to each player (Wallet), kept by the host; shown in the player's HUD.
 ## Make a scene: a Node3D with this script and a mesh child, like any machine.
 ## Set the catalog in the inspector: species_name -> price, e.g. {"VACUUM": 50, "SEEDBAG": 10}
+## Money (ALIFE_MONEY) can be bought too, to give to other players: the coin is worth its
+## price ("MONEY": 50), or the value after a colon ("MONEY:100": 100, "MONEY:500": 510).
 
 signal credits_changed(credits: float)
 signal bought(species_name: String, price: int)
 
-static var credits := 4000.0                     # the bank, shared by every shop
 
 @export var catalog := {"CAT_RATION":10, "VACUUM": 50, "GOLD_VACUUM": 1000, "SEEDBAG": 10,
 "CLAWS": 0, "POWER_FRUIT":0}
@@ -67,22 +69,32 @@ func interact(agent_species, agent_index: int, held_species, held_index: int) ->
 	# A vacuum: empty its tank into credits, keep the vacuum
 	if held_species != null and held_species.has_method("empty_tank"):
 		var b: float = held_species.empty_tank(held_index)
-		_add_credits(b * credits_per_biomass, "vacuum tank (%.1f biomass)" % b)
+		_add_credits(_peer_of(agent_species, agent_index), b * credits_per_biomass,
+				"vacuum tank (%.1f biomass)" % b)
 		return false
+
+	# A coin: its value into the wallet (not sold as biomass)
+	if held_species != null and held_species.has_method("collect_amount"):
+		var v: float = held_species.collect_amount(held_index)
+		held_species.alifemanager.unlink(held_species, held_index)
+		held_species.Remove_Life(held_index)
+		_add_credits(_peer_of(agent_species, agent_index), v, "a coin")
+		return true
 
 	# Anything else carried: sell it
 	if held_species != null:
 		var b: float = maxf(held_species.current_biomass[held_index], 0.0)
 		held_species.alifemanager.unlink(held_species, held_index)   # out of the hands first
 		held_species.Remove_Life(held_index)
-		_add_credits(b * credits_per_biomass, "%s (%.1f biomass)" % [held_species.species_name, b])
+		_add_credits(_peer_of(agent_species, agent_index), b * credits_per_biomass,
+				"%s (%.1f biomass)" % [held_species.species_name, b])
 		return true
 
 	# Empty hands: open the menu ON THE SCREEN OF WHOEVER PRESSED (a client: through the network)
 	var peer := _peer_of(agent_species, agent_index)
 	if peer != multiplayer.get_unique_id():
 		_remote_customers[peer] = [agent_species, agent_index]
-		_remote_open.rpc_id(peer, credits)
+		_remote_open.rpc_id(peer, Wallet.get_credits(peer))
 		return false
 	if _menu.visible:
 		close_menu()
@@ -96,7 +108,7 @@ func start() -> void:
 
 
 func status_text() -> String:
-	return "%s   ·   %d credits" % [machine_name, roundi(credits)]
+	return machine_name
 
 
 ## Controller's status line: what the use key does here.
@@ -105,13 +117,12 @@ func use_label(carrying: bool) -> String:
 
 
 func _update_label() -> void:
-	_label.text = "%s\n%d credits" % [machine_name, roundi(credits)]
+	_label.text = machine_name
 	_label.modulate = Color(1.0, 0.85, 0.3)
 
 
 func _process(delta: float) -> void:
 	super(delta)
-	_update_label()                           # credits can change from any shop
 	if _menu.visible:
 		_refresh_menu()
 		_place_panel()
@@ -140,12 +151,11 @@ func _process(delta: float) -> void:
 
 # --- Credits / buying ----------------------------------------------------------------
 
-func _add_credits(amount: float, what: String) -> void:
-	credits += amount
-	print("SHOP: +%.1f credits for %s  ->  %d credits" % [amount, what, roundi(credits)])
-	credits_changed.emit(credits)
-	_update_label()
-	_share_credits()
+## Credits into the wallet of player `peer` (it sold / emptied something here).
+func _add_credits(peer: int, amount: float, what: String) -> void:
+	Wallet.add(peer, amount)
+	print("SHOP: +%.1f credits for %s  ->  %d credits" % [amount, what, roundi(Wallet.get_credits(peer))])
+	credits_changed.emit(Wallet.get_credits(peer))
 
 
 ## Menu button: buys one `sname` for the customer. A client asks the host (which owns the
@@ -176,13 +186,14 @@ func _buy_for(sp, i: int, sname: String) -> bool:
 	if not catalog.has(sname):
 		return false
 	var price: int = catalog[sname]
-	if credits < price:
-		print("SHOP: not enough credits for %s (%d / %d)" % [sname, roundi(credits), price])
+	var peer := _peer_of(sp, i)                   # the buyer's own wallet
+	if Wallet.get_credits(peer) < price:
+		print("SHOP: not enough credits for %s (%d / %d)" % [sname, roundi(Wallet.get_credits(peer)), price])
 		return false
 	var am: AlifeManager = sp.alifemanager
-	var isp = am.codex.species.get(sname)
+	var isp = am.codex.species.get(_species_of(sname))
 	if isp == null:
-		push_warning("Shop: no species named %s" % sname)
+		push_warning("Shop: no species named %s" % _species_of(sname))
 		return false
 
 	# New item in front of the shop (Build_New_Life doesn't return the index: next free slot)
@@ -194,14 +205,14 @@ func _buy_for(sp, i: int, sname: String) -> bool:
 	if isp.active_entity_count == before:
 		print("SHOP: the world is full, can't make %s" % sname)
 		return false
+	if isp.has_method("set_amount"):
+		isp.set_amount(j, _coin_value(sname, price))   # money: what the coin is worth
 
-	credits -= price
-	credits_changed.emit(credits)
+	Wallet.add(peer, -price)
+	credits_changed.emit(Wallet.get_credits(peer))
 	if spawn_in_hands:
 		am.pick_up(sp, i, isp, j)                 # straight into the hands (if they're free)
-	print("SHOP: bought %s for %d  ->  %d credits left" % [sname, price, roundi(credits)])
-	_update_label()
-	_share_credits()
+	print("SHOP: bought %s for %d  ->  %d credits left" % [sname, price, roundi(Wallet.get_credits(peer))])
 	return true
 
 
@@ -221,23 +232,10 @@ func _peer_of(sp, i: int) -> int:
 	return multiplayer.get_unique_id()
 
 
-## Host: the bank to every client (it's shared by every shop and every player).
-func _share_credits() -> void:
-	if _online() and multiplayer.is_server() and not multiplayer.get_peers().is_empty():
-		_sync_credits.rpc(credits)
-
-
-@rpc("authority", "call_remote", "reliable")
-func _sync_credits(c: float) -> void:
-	credits = c
-	credits_changed.emit(credits)
-	_update_label()
-
-
 ## Client: the host says "your agent pressed Action at this shop": open the menu here.
 @rpc("authority", "call_remote", "reliable")
 func _remote_open(c: float) -> void:
-	credits = c
+	Wallet.receive(c)                             # our credits, up to date for the menu
 	var p := _find_player()
 	if p == null or not p.is_controlling():
 		return
@@ -524,6 +522,22 @@ func _real_position(n: Node3D) -> Vector3:
 	return n.global_position
 
 
+## Catalog key -> species name ("MONEY:100" -> "MONEY").
+func _species_of(key: String) -> String:
+	return key.get_slice(":", 0)
+
+
+## Catalog key -> the value of a coin bought with it: after the colon, else its price.
+func _coin_value(key: String, price: int) -> float:
+	return key.get_slice(":", 1).to_float() if ":" in key else float(price)
+
+
+## Button text of a catalog entry: "Vacuum", "Money 100".
+func _display_name(key: String) -> String:
+	var n := _species_of(key).capitalize()
+	return "%s %s" % [n, key.get_slice(":", 1)] if ":" in key else n
+
+
 ## Picture of an item: from `icons`, else its species' sprite (first frame of a sheet).
 var _icon_cache := {}
 
@@ -534,7 +548,7 @@ func _icon_for(sname: String) -> Texture2D:
 		return _icon_cache[sname]
 	var tex: Texture2D = null
 	if _customer_sp != null:
-		var isp = _customer_sp.alifemanager.codex.species.get(sname)
+		var isp = _customer_sp.alifemanager.codex.species.get(_species_of(sname))
 		if isp != null and isp.sprite != null:
 			tex = isp.sprite
 			if isp.hframes > 1 or isp.vframes > 1:
@@ -549,11 +563,11 @@ func _icon_for(sname: String) -> Texture2D:
 
 ## Prices and greyed-out buttons follow the credits.
 func _refresh_menu() -> void:
-	_credits_label.text = "Credits: %d   (1 biomass = %s)" % [roundi(credits), str(credits_per_biomass)]
+	_credits_label.text = "Your credits: %d   (1 biomass = %s)" % [roundi(Wallet.mine()), str(credits_per_biomass)]
 	for b in _list.get_children():
 		if not b.has_meta("species"):
 			continue
 		var sname: String = b.get_meta("species")
 		var price: int = catalog[sname]
-		b.text = "%s   —   %d" % [sname.capitalize(), price]
-		b.disabled = credits < price
+		b.text = "%s   —   %d" % [_display_name(sname), price]
+		b.disabled = Wallet.mine() < price

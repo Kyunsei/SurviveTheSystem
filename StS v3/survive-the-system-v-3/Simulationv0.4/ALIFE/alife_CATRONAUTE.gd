@@ -212,8 +212,9 @@ func run_chunk_simulation( start: int, end: int,local_id:int,delta:float, dt: fl
 	#--------maintain cost
 		_energy += -.25 * step                      # 2 energy / s
 
-	#--------DEATH
-		if _energy < 0 or current_health[i] < 0:
+	#--------DEATH: starving (energy at 0) costs health; no health left = dead
+		_energy = starve(i, _energy, step)
+		if current_health[i] <= 0.0:
 			alive_array[i] = 0
 
 		current_energy_array[i] = _energy

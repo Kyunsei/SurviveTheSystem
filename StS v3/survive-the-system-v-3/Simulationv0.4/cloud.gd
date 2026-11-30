@@ -5,8 +5,9 @@ class_name CloudLayer
 ## Setup: add a MeshInstance3D to the scene, attach this script, set Material Override
 ## to a new ShaderMaterial using cloud_layer.gdshader, and assign the camera / sim manager.
 ## The mesh is created here: a subdivided plane that follows the view, at cloud height.
-## The clouds themselves are fixed in the world (noise in world coordinates) and drift
-## with the wind.
+## The clouds themselves are fixed in the world (noise in world coordinates, tiling on the
+## world size) and drift with the wind. They stop at the planet's horizon like the world,
+## so the same clouds are never seen twice.
 
 @export var camera: FlyCamera
 @export var sim_manager: SimulationManager
@@ -55,8 +56,12 @@ func _process(delta: float) -> void:
 	var mat := material_override as ShaderMaterial
 	if mat == null:
 		return
+	# Never past the planet's horizon (where the world stops too): no doubled clouds
+	var limit := WorldWrap.planet_view_limit()
+	var reach := minf(radius, limit) if limit > 0.0 else radius
 	mat.set_shader_parameter("wrap_center", c)
 	mat.set_shader_parameter("world_size", Vector2(ws.x, ws.z))
 	mat.set_shader_parameter("cloud_offset", _offset)
-	mat.set_shader_parameter("fade_start", radius * 0.6)
-	mat.set_shader_parameter("fade_end", radius)
+	mat.set_shader_parameter("view_limit", limit)
+	mat.set_shader_parameter("fade_start", reach * 0.6)
+	mat.set_shader_parameter("fade_end", reach)

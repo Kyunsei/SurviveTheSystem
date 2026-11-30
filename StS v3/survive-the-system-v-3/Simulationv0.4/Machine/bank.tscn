@@ -1,0 +1,23 @@
+[gd_scene format=3 uid="uid://cdjuqmgccjjrk"]
+
+[ext_resource type="Script" uid="uid://cfe1p4qi5uda0" path="res://Simulationv0.4/Machine/bank.gd" id="1_nt80e"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jsgy7"]
+albedo_color = Color(0.4007406, 0.4853742, 0, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_eg1w5"]
+material = SubResource("StandardMaterial3D_jsgy7")
+size = Vector3(5, 3, 3)
+
+[node name="bank" type="Node3D" unique_id=1479049702 node_paths=PackedStringArray("coin_spawn_position")]
+script = ExtResource("1_nt80e")
+coin_spawn_position = NodePath("Node3D")
+outside_anchor = 1
+interact_range = 4.0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=482266309 groups=["navmesh_source"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+mesh = SubResource("BoxMesh_eg1w5")
+
+[node name="Node3D" type="Node3D" parent="." unique_id=599958054]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.54472)

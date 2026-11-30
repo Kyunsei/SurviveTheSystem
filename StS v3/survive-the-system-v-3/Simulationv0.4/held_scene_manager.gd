@@ -95,7 +95,7 @@ func _process(_delta: float) -> void:
 			off *= csp.current_size[ci]          # a bigger carrier: further up / back
 		p += b.orthonormalized() * off
 		# Drawn at its copy near the view, on the little planet, like the sprites
-		p = WorldWrap.curve(WorldWrap.nearest_image(p, center), center)
+		p = WorldWrap.agent_view(p, center)
 		# Fix for models built facing another way (degrees, around the model's own axes)
 		var r: Vector3 = isp.held_scene_rotation * (PI / 180.0)
 		node.global_transform = Transform3D(b * Basis.from_euler(r), p)
@@ -156,7 +156,7 @@ func _update_aoe(item_cid: int, isp, ii: int, center: Vector3) -> void:
 		var ang := -a + 2.0 * a * k / steps
 		pts.append(o + f.rotated(Vector3.UP, ang) * r)
 	for k in pts.size():
-		pts[k] = WorldWrap.curve(WorldWrap.nearest_image(pts[k], center), center)
+		pts[k] = WorldWrap.agent_view(pts[k], center)
 
 	var im: ImmediateMesh = mi.mesh
 	im.clear_surfaces()
@@ -177,6 +177,10 @@ func _update_bar(item_cid: int, isp, ii: int, at: Vector3) -> void:
 	var ratio := -1.0
 	if show_fill_bar and isp.has_method("fill_ratio"):
 		ratio = isp.fill_ratio(ii)
+		# Network client: the item's state is on the host: its fill comes in the snapshots
+		if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+			var nf = isp.get_meta("net_fill", {})
+			ratio = nf.get(ii, -1.0)
 	var cam := get_viewport().get_camera_3d()
 	var above := at + Vector3(0.0, bar_height, 0.0)
 	var bar: ColorRect = _bars.get(item_cid)

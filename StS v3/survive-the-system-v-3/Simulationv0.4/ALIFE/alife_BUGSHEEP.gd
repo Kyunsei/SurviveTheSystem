@@ -51,6 +51,12 @@ var avoid_radius := 8.0              # starts fleeing when one is closer than th
 var w_avoid := 4.0                   # how strongly it flees (fleeing beats seeking / flocking)
 var avoid_scent := 0.0               # > 0: also flees their scent field from further away
 
+#SPIKES (set in _init): keeps away from spiky plants, unless fleeing a predator
+var spiky_species: Array[String] = []   # e.g. ["SPIKYFLOWER"]
+var spike_avoid_radius := 2.5        # steers away from one closer than this
+var w_spike := 3.0                   # how strongly (IDLE / HUNGRY)
+var w_spike_fleeing := 0.0           # while fleeing (AVOID): 0 = runs straight through
+
 #LIFE CYCLE FIELDS (created in _init): living sheep at each stage, per field cell
 # Read them with field_now(id)[c] (this frame) or field_diffused(id)[c] (lasting scent),
 # from here or from any other species: sheep.field_id("adult")
@@ -63,6 +69,14 @@ var egg_push_speed := 1.0            # max speed of eggs pushed apart by other e
 var idle_nudge := 0.5                # random push when standing still (0 = none)
 var ground_animal := true            # walks on the ground: no vertical movement (AI-driven)
 var gravity := 20.0                  # falling off a ledge (units / s²)
+
+#SOUNDS (played on the main thread, see Build_and_remove_pendings)
+#   "hurt"   lost at least hurt_min_drop health since the last tick (spikes, attacks...)
+#   "alert"  starts fleeing (enters AVOID). SoundManager plays one per min_repeat for
+#            the whole species, so a flock taking fright doesn't make 20 sounds at once
+var hurt_min_drop := 1.0             # smaller losses (slow starving) make no sound
+var last_health := PackedFloat32Array()
+var _alerts_per_chunk: Array = []    # per chunk: sheep that started fleeing this tick
 
 #WALKABLE AREA (given by NavWorld; null = flat ground at ground_y, no walls)
 var height_grid: HeightGrid = null
@@ -115,6 +129,12 @@ func _init() -> void:
 	w_avoid = 4.0
 	avoid_scent = 0.0            # try 0.5 to make them keep away from crab areas
 
+	#Spikes: walk around the spiky flowers, but run through them to escape a predator
+	spiky_species = ["SPIKYFLOWER"]
+	spike_avoid_radius = 2.5     # a bit more than the flower's spike_radius (1.2)
+	w_spike = 3.0
+	w_spike_fleeing = 0.0
+
 	#Flock par
 	#contact par
 	view_radius = 5.0	 #must be <= the contact grid cell size (only 3x3 cells are searched)
@@ -142,10 +162,19 @@ func _init() -> void:
 	juvenile_field = add_field("juvenile", FieldSource.COUNT, -1.0, -1.0, true, 1, 1)
 	adult_field = add_field("adult", FieldSource.COUNT, -1.0, -1.0, true, 2)     # 2 and above
 
+	#Sounds: placeholders (the cat's hurt sounds), put the sheep's own here
+	sounds = {
+		"hurt": [preload("uid://wp1bgspn5uuf")],
+		#"alert": preload("res://assets/Sounds/sheep_alert.wav"),
+	}
+	sound_volumes = {"hurt": -6}
+	hurt_min_drop = 1.0
+
 
 func _init_alife_par():
 	super()
 	floor_y = []
+	last_health = []
 
 
 ## Same as every species, then the floor under the new sheep (where it was spawned).
@@ -159,6 +188,9 @@ func Build_New_Life(pos: Vector3, e: float = seed_energy, lc := 0, col := Color(
 		floor_y.append(pos.y)
 	else:
 		floor_y[i] = pos.y
+	if i >= last_health.size():
+		last_health.resize(i + 1)
+	last_health[i] = current_health[i]
 
 
 ## The state machine: next state from the current one, energy and closest predator.
@@ -180,6 +212,7 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 
 	var local_pending_spawn_id : PackedInt32Array
 	var local_pending_remove_id: PackedInt32Array
+	var alerts := PackedInt32Array()          # sheep that start fleeing (sound on the main thread)
 	var step := dt                            # fixed simulated time per tick (speed = more ticks)
 
 	#MAP
@@ -237,6 +270,15 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 		if s != null:
 			threats.append(s)
 	var calm_radius := avoid_radius * calm_ratio   # sensing reaches the end of AVOID too
+
+	#SPIKES: the spiky species that exist in this world
+	var spikies: Array[ALIFE] = []
+	for name in spiky_species:
+		var s: ALIFE = alifemanager.codex.species.get(name)
+		if s != null:
+			spikies.append(s)
+	var spike_r := spike_avoid_radius
+	var spike_rings := ceili(spike_r / maxf(grid_cell_size.x, 0.001))
 	var avoid_rings := ceili(calm_radius / maxf(grid_cell_size.x, 0.001)) + 1
 
 	#Flock
@@ -395,6 +437,8 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 		var state: int = action.IDLE
 		if not is_player:
 			state = _next_state(current_action[i], _energy, threat_d)
+			if state == action.AVOID and current_action[i] != action.AVOID:
+				alerts.append(i)                 # just took fright
 		current_action[i] = state
 
 
@@ -458,6 +502,22 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 						steer += (fg.normalized() * max_speed - v) * w_friend
 
 
+	#--------SPIKES: push away from the closest spiky plant (weaker / none while fleeing)
+		var spike_w := w_spike_fleeing if state == action.AVOID else w_spike
+		if spike_w > 0.0 and not is_player:
+			for s in spikies:
+				var found := find_nearest(p, -1, s.species_id, spike_rings)
+				var k := int(found.w) - offs[s.species_id]
+				if found.w < 0.0 or k < 0 or k >= s.entity_count or s.alive_array[k] == 0:
+					continue
+				if "spike_min_stage" in s and s.current_life_state[k] < s.spike_min_stage:
+					continue                      # too young to prick: no need to avoid it
+				var away := -Vector3(found.x, 0.0, found.z)
+				var d := away.length()
+				if d < spike_r and d > 1e-4:
+					# Harder the closer it is: 0 at the edge, full right at the flower
+					urgent += (away / d) * max_speed * (1.0 - d / spike_r) * spike_w
+
 	#--------FLOCK (juveniles / adults, from the neighbours above)
 		urgent += sep * w_separation
 		if n > 0:
@@ -515,6 +575,30 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 
 	spawn_per_chunk[local_id] = local_pending_spawn_id
 	remove_per_chunk[local_id] = local_pending_remove_id
+	if local_id < _alerts_per_chunk.size():
+		_alerts_per_chunk[local_id] = alerts
+
+
+## Spawns / removes, then the sounds of this tick (main thread: SoundManager is a node).
+func Build_and_remove_pendings():
+	super()
+	# Took fright
+	for list in _alerts_per_chunk:
+		if list is PackedInt32Array:
+			for i in list:
+				if i < entity_count and alive_array[i] != 0:
+					SoundManager.play("alert", [self], position_array[i])
+	_alerts_per_chunk.resize(spawn_per_chunk.size())
+	_alerts_per_chunk.fill(null)
+	# Hurt: health lost since the last tick (any cause)
+	if last_health.size() < entity_count:
+		last_health.resize(entity_count)
+	for i in entity_count:
+		var h := current_health[i]
+		if active_alife_array[i] == AlifeManager.ACTIVE and alive_array[i] != 0 \
+				and last_health[i] - h >= hurt_min_drop:
+			SoundManager.play("hurt", [self], position_array[i])
+		last_health[i] = h
 
 
 ## A species of this world by its species_name, or null.
