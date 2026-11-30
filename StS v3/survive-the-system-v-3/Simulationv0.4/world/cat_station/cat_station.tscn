@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" uid="uid://np3kssy27l53" path="res://Simulationv0.4/Machine/machine_collector.tscn" id="2_fyipi"]
 [ext_resource type="Texture2D" uid="uid://ngicelgbn2di" path="res://assets/assets kyun/spaceship_texture1.png" id="2_lcpdf"]
 [ext_resource type="PackedScene" uid="uid://fhyxgh24pgus" path="res://Simulationv0.4/Machine/start_button.tscn" id="2_y6c3s"]
+[ext_resource type="Texture2D" uid="uid://fxf6w5dtyiu5" path="res://assets/assets kyun/tapis1.png" id="3_8wq6k"]
 [ext_resource type="PackedScene" uid="uid://bcgucsk1xjnrv" path="res://Simulationv0.4/Machine/machine_shop.tscn" id="3_fyipi"]
 [ext_resource type="Texture2D" uid="uid://ohxtmwp66oew" path="res://assets/assets kyun/ground_texture128.png" id="3_td04e"]
 [ext_resource type="Texture2D" uid="uid://dtlvyieaet2kt" path="res://assets/assets kyun/texture_metal_1.png" id="5_pd00e"]
@@ -41,26 +42,14 @@ albedo_color = Color(0.6180576, 0.40673152, 0.19930443, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_f0drq"]
 material = SubResource("StandardMaterial3D_apijy")
-size = Vector3(70, 5, 20)
+size = Vector3(20, 5, 80)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_2k346"]
-albedo_texture = ExtResource("3_td04e")
+albedo_texture = ExtResource("3_8wq6k")
 metallic = 0.2
 roughness = 0.1
 uv1_scale = Vector3(0.25, 0.25, 0.25)
 uv1_triplanar = true
-
-[sub_resource type="BoxMesh" id="BoxMesh_senyo"]
-size = Vector3(1, 25, 1)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5pyta"]
-emission_enabled = true
-emission = Color(1, 1, 1, 1)
-emission_energy_multiplier = 6.0
-
-[sub_resource type="BoxMesh" id="BoxMesh_fk680"]
-material = SubResource("StandardMaterial3D_5pyta")
-size = Vector3(10, 3, 1)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6cjwq"]
 albedo_color = Color(0.86981654, 0.50318396, 0.90382373, 1)
@@ -214,9 +203,40 @@ fog_light_color = Color(0, 0, 0, 1)
 fog_light_energy = 0.0
 fog_density = 1.0
 fog_sky_affect = 0.9
-fog_depth_begin = 70.0
-fog_depth_end = 150.0
+fog_depth_begin = 400.0
+fog_depth_end = 500.0
 volumetric_fog_density = 0.01
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gc7do"]
+emission_enabled = true
+emission = Color(1, 1, 1, 1)
+emission_energy_multiplier = 16.0
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_24kgy"]
+material = SubResource("StandardMaterial3D_gc7do")
+size = Vector2(6, 6)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fk680"]
+emission_enabled = true
+emission = Color(1, 1, 1, 1)
+emission_energy_multiplier = 16.0
+backlight = Color(1, 1, 1, 1)
+
+[sub_resource type="QuadMesh" id="QuadMesh_senyo"]
+material = SubResource("StandardMaterial3D_fk680")
+size = Vector2(10, 10)
+
+[sub_resource type="BoxMesh" id="BoxMesh_senyo"]
+size = Vector3(1, 25, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5pyta"]
+emission_enabled = true
+emission = Color(1, 1, 1, 1)
+emission_energy_multiplier = 6.0
+
+[sub_resource type="BoxMesh" id="BoxMesh_fk680"]
+material = SubResource("StandardMaterial3D_5pyta")
+size = Vector3(10, 3, 1)
 
 [node name="CatStation" type="Node3D" unique_id=678985821]
 
@@ -282,43 +302,9 @@ mesh = SubResource("CylinderMesh_g61i6")
 surface_material_override/0 = SubResource("StandardMaterial3D_1y77i")
 
 [node name="shipyard" type="MeshInstance3D" parent="." unique_id=1949545467 groups=["navmesh_source"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 124.493576, 27.19352, 83.60416)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 129.494, 27.194, 83.604)
 mesh = SubResource("BoxMesh_f0drq")
 surface_material_override/0 = SubResource("StandardMaterial3D_2k346")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="shipyard" unique_id=676704511]
-transform = Transform3D(1, 0, 0, 0, 0.86602545, -0.50000006, 0, 0.50000006, 0.86602545, 30.5, 11.199997, 15.699997)
-mesh = SubResource("BoxMesh_senyo")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="shipyard/MeshInstance3D" unique_id=731231732]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.529854, -1.2296753)
-mesh = SubResource("BoxMesh_fk680")
-
-[node name="SpotLight3D" type="SpotLight3D" parent="shipyard/MeshInstance3D/MeshInstance3D" unique_id=1254700668]
-transform = Transform3D(1, 0, 0, 0, 0.49999988, 0.8660253, 0, -0.8660253, 0.49999988, 0, 0, 0)
-light_energy = 5.0
-light_indirect_energy = 5.0
-light_volumetric_fog_energy = 5.0
-spot_range = 30.0
-spot_attenuation = 0.1
-spot_angle_attenuation = 0.05
-
-[node name="MeshInstance3D2" type="MeshInstance3D" parent="shipyard" unique_id=702579841]
-transform = Transform3D(-0.9999999, -1.4901161e-08, -4.4703484e-08, 0, 0.86602545, -0.50000006, 2.9802322e-08, -0.50000006, -0.86602545, 30.5, 11.199997, -14.900002)
-mesh = SubResource("BoxMesh_senyo")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="shipyard/MeshInstance3D2" unique_id=1523533555]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.529854, -1.2296753)
-mesh = SubResource("BoxMesh_fk680")
-
-[node name="SpotLight3D" type="SpotLight3D" parent="shipyard/MeshInstance3D2/MeshInstance3D" unique_id=1213732652]
-transform = Transform3D(0.99771744, 0.062499993, 0.025565892, -0.053753436, 0.50594056, 0.86089176, 0.04087095, -0.86030096, 0.5081452, 0, 0, 0)
-light_energy = 5.0
-light_indirect_energy = 5.0
-light_volumetric_fog_energy = 5.0
-spot_range = 30.0
-spot_attenuation = 0.1
-spot_angle_attenuation = 0.05
 
 [node name="new_ship" parent="." unique_id=761211231 instance=ExtResource("1_f0drq")]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 148.99245, 35.322674, 83.8818)
@@ -476,3 +462,69 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 76.4, 46.2, 98.70001)
 visible = false
 shadow_enabled = true
 omni_range = 150.0
+
+[node name="Stairs_back_up" type="Node3D" parent="." unique_id=845147645 groups=["navmesh_source"]]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Stairs_back_up" unique_id=79800476 groups=["navmesh_source"]]
+transform = Transform3D(1, 0, 0, 0, -1, 8.742278e-08, 0, -8.742278e-08, -1, 79.5, 2.2000003, 50.2)
+mesh = SubResource("PlaneMesh_24kgy")
+
+[node name="MeshInstance3D2" type="MeshInstance3D" parent="Stairs_back_up" unique_id=475847234 groups=["navmesh_source"]]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 72.1, 5.6000004, 41.2)
+mesh = SubResource("QuadMesh_senyo")
+
+[node name="MeshInstance3D3" type="MeshInstance3D" parent="Stairs_back_up" unique_id=1208570760 groups=["navmesh_source"]]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 64, 9.5, 41.2)
+mesh = SubResource("QuadMesh_senyo")
+
+[node name="MeshInstance3D4" type="MeshInstance3D" parent="Stairs_back_up" unique_id=1238056833 groups=["navmesh_source"]]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 54.8, 13.5, 41.2)
+mesh = SubResource("QuadMesh_senyo")
+
+[node name="MeshInstance3D5" type="MeshInstance3D" parent="Stairs_back_up" unique_id=1832961685 groups=["navmesh_source"]]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 47.6, 18.8, 44.2)
+mesh = SubResource("QuadMesh_senyo")
+
+[node name="MeshInstance3D6" type="MeshInstance3D" parent="Stairs_back_up" unique_id=118949531 groups=["navmesh_source"]]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 41.699997, 24.099998, 44.2)
+mesh = SubResource("QuadMesh_senyo")
+
+[node name="MeshInstance3D7" type="MeshInstance3D" parent="Stairs_back_up" unique_id=543038512 groups=["navmesh_source"]]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 36.6, 28.3, 44.2)
+mesh = SubResource("QuadMesh_senyo")
+
+[node name="Ship_lamps" type="Node3D" parent="." unique_id=1277849462]
+
+[node name="MeshInstance3D2" type="MeshInstance3D" parent="Ship_lamps" unique_id=676704511]
+transform = Transform3D(1, 0, 0, 0, 0.86602545, -0.50000006, 0, 0.50000006, 0.86602545, 154.994, 38.393997, 99.30399)
+mesh = SubResource("BoxMesh_senyo")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Ship_lamps/MeshInstance3D2" unique_id=731231732]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.529854, -1.2296753)
+mesh = SubResource("BoxMesh_fk680")
+
+[node name="SpotLight3D" type="SpotLight3D" parent="Ship_lamps/MeshInstance3D2/MeshInstance3D" unique_id=1254700668]
+transform = Transform3D(1, 0, 0, 0, 0.49999988, 0.8660253, 0, -0.8660253, 0.49999988, 0, 0, 0)
+light_energy = 5.0
+light_indirect_energy = 5.0
+light_volumetric_fog_energy = 5.0
+spot_range = 30.0
+spot_attenuation = 0.1
+spot_angle_attenuation = 0.05
+
+[node name="MeshInstance3D3" type="MeshInstance3D" parent="Ship_lamps" unique_id=702579841]
+transform = Transform3D(-0.9999999, -1.4901161e-08, -4.4703484e-08, 0, 0.86602545, -0.50000006, 2.9802322e-08, -0.50000006, -0.86602545, 154.994, 38.393997, 68.703995)
+mesh = SubResource("BoxMesh_senyo")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Ship_lamps/MeshInstance3D3" unique_id=1523533555]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.529854, -1.2296753)
+mesh = SubResource("BoxMesh_fk680")
+
+[node name="SpotLight3D" type="SpotLight3D" parent="Ship_lamps/MeshInstance3D3/MeshInstance3D" unique_id=1213732652]
+transform = Transform3D(0.99771744, 0.062499993, 0.025565892, -0.053753436, 0.50594056, 0.86089176, 0.04087095, -0.86030096, 0.5081452, 0, 0, 0)
+light_energy = 5.0
+light_indirect_energy = 5.0
+light_volumetric_fog_energy = 5.0
+spot_range = 30.0
+spot_attenuation = 0.1
+spot_angle_attenuation = 0.05
