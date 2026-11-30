@@ -16,8 +16,8 @@
 [ext_resource type="Script" uid="uid://ckvt014hdkps8" path="res://Simulationv0.4/player/player_control.gd" id="18_qv0e7"]
 [ext_resource type="Script" uid="uid://edndstn7d2e7" path="res://Simulationv0.4/DEBUG/DEBUG_camera_3d.gd" id="19_5w8l5"]
 [ext_resource type="Script" uid="uid://cl7etd8s32kjr" path="res://Simulationv0.4/Network/netsession.gd" id="19_8hkxu"]
-[ext_resource type="Resource" uid="uid://c8kgki6bp1kbh" path="res://navworld_grid_planet.res" id="19_bw5t7"]
 [ext_resource type="Script" uid="uid://cb1dy5r8oilmj" path="res://Simulationv0.4/world/nav_world.gd" id="20_j3tre"]
+[ext_resource type="Resource" uid="uid://mof1rmq2uyjb" path="res://navworld_grid_planet2.res" id="20_t66no"]
 [ext_resource type="Script" uid="uid://e74p4wr55k8i" path="res://Simulationv0.4/settings_player/settings.gd" id="21_eq6gs"]
 [ext_resource type="PackedScene" uid="uid://bu7tn4cxtpkt6" path="res://Simulationv0.4/Machine/new_ship.tscn" id="21_t66no"]
 [ext_resource type="PackedScene" uid="uid://fhyxgh24pgus" path="res://Simulationv0.4/Machine/start_button.tscn" id="22_24cqq"]
@@ -136,6 +136,7 @@ interact_range = 8.0
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 116.143, 0.75117064, 120.122)
 tp_pos = Vector3(120, 27, 120)
 new_ground = 41.0
+outside_anchor = 1
 
 [node name="new_ship" parent="ArtefactManager" unique_id=761211231 instance=ExtResource("21_t66no")]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 120, 25, 120)
@@ -201,8 +202,8 @@ navigation_region = NodePath("../NavigationRegion3D")
 species_names = PackedStringArray()
 exclude_species = PackedStringArray()
 grid_cell = 0.2
-baked_grid = ExtResource("19_bw5t7")
-grid_file = "res://navworld_grid_planet.res"
+baked_grid = ExtResource("20_t66no")
+grid_file = "res://navworld_grid_planet2.res"
 metadata/_custom_type_script = "uid://cb1dy5r8oilmj"
 
 [node name="NavigationRegion3D" type="NavigationRegion3D" parent="Navigation" unique_id=758303253]
