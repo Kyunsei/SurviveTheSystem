@@ -379,6 +379,7 @@ func Interact(i:int, sp:ALIFE, local_id:int):
 	if current_life_state[i] == 0:
 		return                                   # a seed / fruit: nothing to shake
 	print("%s ID: %d shakes %s ID: %d" %[sp.species_name, local_id, species_name, i])
+	shake(i)                                     # sways (ALIFE.shake)
 	drop_fruits(i, 1.0)
 
 
@@ -389,6 +390,11 @@ func can_be_carried(i: int) -> bool:
 
 ## Called when this agent takes damage (player attack, or other species).
 func on_damaged(i:int, _sp:ALIFE, _local_id:int):
+	drop_fruits(i, damage_drop_chance)
+
+
+## A hit that did no damage (bark): it shakes (done by the attack, no red flash) and drops fruits.
+func on_blocked(i:int, _sp:ALIFE, _local_id:int):
 	drop_fruits(i, damage_drop_chance)
 
 

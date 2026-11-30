@@ -283,9 +283,9 @@ var control_actions := PlayerInput.ALL
 var control_speed := 3.0               # world units / s
 var sprint_multiplier := 2.0
 var can_jump := true                   # false: jump does nothing (uses the JUMP group below)
-var dash_multiplier := 5.0             # speed during the dash (x control_speed)
-var dash_time := 0.3                 # seconds the dash lasts
-var dash_cooldown := 0.5               # seconds between dashes (real time)
+var dash_multiplier := 4.0             # speed during the dash (x control_speed)
+var dash_time := 0.15                  # seconds the dash lasts
+var dash_cooldown := 0.8               # seconds between dashes (real time)
 ## Per species: its attack when controlled.
 var attack_width := 1.5                # across, centered on the agent
 var attack_length := 2.0               # forward, starting at the agent
@@ -1289,6 +1289,70 @@ func Interact(i:int, sp:ALIFE, local_id:int):
 	print("%s ID: %d interacted with %s ID: %d" %[sp.species_name, local_id, species_name, i])
 
 ## Agent i was damaged by agent local_id of species sp.
+## Called when a hit on this agent did no damage (armour / bark): it shakes (shake()),
+## no red flash. Override for effects (e.g. the tree drops its fruits).
+func on_blocked(_i: int, _sp: ALIFE, _local_id: int):
+	pass
+
+
+#SHAKE: the sprite's top sways side to side, fading out (test3d.gdshader shake_*). Visual only.
+# Used for blocked hits (armour) and shaken trees. Main thread.
+const SHAKE_SLOTS := 8                       # = SHAKE_SLOTS in the shader
+var shake_time := 0.6                        # seconds (real time)
+var shake_strength := 0.08                   # sway at the top, relative to the sprite height
+var _shake_ids := PackedInt32Array([-1, -1, -1, -1, -1, -1, -1, -1])
+var _shake_amount := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0])
+var _shake_tweens: Array = [null, null, null, null, null, null, null, null]
+
+
+## Agent i sways for shake_time. Shaken again: starts over. 8 at a time per species
+## (more: the weakest one stops).
+func shake(i: int) -> void:
+	if renderer3D == null or not (renderer3D.material_override is ShaderMaterial):
+		return
+	var slot := _shake_ids.find(i)
+	if slot < 0:
+		slot = 0
+		for s in SHAKE_SLOTS:
+			if _shake_ids[s] < 0:
+				slot = s
+				break
+			if _shake_amount[s] < _shake_amount[slot]:
+				slot = s
+	if _shake_tweens[slot] != null and _shake_tweens[slot].is_valid():
+		_shake_tweens[slot].kill()
+	_shake_ids[slot] = i
+	var tw: Tween = Engine.get_main_loop().create_tween()
+	tw.tween_method(_set_shake.bind(slot), 1.0, 0.0, shake_time)
+	tw.finished.connect(_end_shake.bind(slot))
+	_shake_tweens[slot] = tw
+
+
+func _set_shake(amount: float, slot: int) -> void:
+	_shake_amount[slot] = amount
+	_push_shake()
+
+
+func _end_shake(slot: int) -> void:
+	_shake_ids[slot] = -1
+	_shake_amount[slot] = 0.0
+	_shake_tweens[slot] = null
+	_push_shake()
+
+
+func _push_shake() -> void:
+	if renderer3D == null or not (renderer3D.material_override is ShaderMaterial):
+		return
+	var mat: ShaderMaterial = renderer3D.material_override
+	var on := false
+	for s in SHAKE_SLOTS:
+		on = on or _shake_ids[s] >= 0
+	mat.set_shader_parameter("shake_active", on)
+	mat.set_shader_parameter("shake_ids", _shake_ids)
+	mat.set_shader_parameter("shake_amount", _shake_amount)
+	mat.set_shader_parameter("shake_strength", shake_strength)
+
+
 func on_damaged(i:int, sp:ALIFE, local_id:int):
 	print("%s ID: %d interacted with %s ID: %d" %[sp.species_name, local_id, species_name, i])
 

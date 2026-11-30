@@ -103,6 +103,10 @@ signal agent_dashed(species, index: int)
 @export var talk_prompt_text := "Press %s to talk"
 @export var talk_prompt_font_size := 12
 
+@export_group("Debug")
+## Debug mode only (Settings > General): debug_gold (F4) adds this to your credits.
+@export var debug_gold := 100.0
+
 @export_group("Attack box (debug)")
 @export var show_hitbox := true              # draw the box when attacking
 @export var hitbox_show_time := 0.25         # seconds the debug box stays visible
@@ -277,6 +281,26 @@ func _collect_money(pl: Pilot, isp, j: int) -> void:
 	alifemanager.unlink(isp, j)                  # out of the hands first
 	isp.Remove_Life(j)
 	print("%s #%d picked up %d credits" % [pl.species.species_name, pl.index, roundi(amount)])
+
+
+## Debug: debug_gold credits to this player. The host keeps the wallets: a client asks it.
+func _give_debug_gold() -> void:
+	if _authority():
+		Wallet.add(_local_peer(), debug_gold)
+		print("DEBUG: +%d credits" % roundi(debug_gold))
+	else:
+		_net_debug_gold.rpc_id(1)
+
+
+## Host: a client asks for its debug credits. Only while the host is in debug mode too
+## (a client alone can't give itself money).
+@rpc("any_peer", "call_remote", "reliable")
+func _net_debug_gold() -> void:
+	if not _authority() or not SettingsPanel.debug_mode:
+		return
+	var peer := multiplayer.get_remote_sender_id()
+	Wallet.add(peer, debug_gold)
+	print("DEBUG: +%d credits to player %d" % [roundi(debug_gold), peer])
 
 
 ## Client: our credits, from the host.
@@ -490,8 +514,15 @@ func _typing() -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _dialogue_open() or _typing() or not has_control():
-		return                                   # talking (the DialogueBox has the keys) / typing
+	if _typing():
+		return                                   # typing in a text field / menu
+	# Debug mode only: free credits (action "debug_gold" if it exists, else F4)
+	if SettingsPanel.debug_mode and _act_pressed(event, "debug_gold", [KEY_F4]):
+		_give_debug_gold()
+		get_viewport().set_input_as_handled()
+		return
+	if _dialogue_open() or not has_control():
+		return                                   # talking (the DialogueBox has the keys)
 
 	# Views: one at a time
 	if _act_pressed(event, "view_north", [KEY_1, KEY_KP_1]):

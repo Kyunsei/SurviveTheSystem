@@ -16,6 +16,7 @@
 [ext_resource type="PackedScene" uid="uid://bmw4qi7a5k3wp" path="res://Simulationv0.4/Machine/network_settings.tscn" id="7_uxnku"]
 [ext_resource type="Texture2D" uid="uid://belb5ipraimac" path="res://assets/assets kyun/grass_texture128.png" id="10_bv4gs"]
 [ext_resource type="Texture2D" uid="uid://d3riehjuhvo1r" path="res://assets/assets kyun/Bones_texture2.png" id="11_8wq6k"]
+[ext_resource type="Script" uid="uid://uf8c3cna17u1" path="res://Simulationv0.4/Object/shopItem.gd" id="15_8wq6k"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_g61i6"]
 albedo_color = Color(0.36810192, 0.36810198, 0.36810192, 1)
@@ -153,6 +154,41 @@ uv1_triplanar = true
 material = SubResource("StandardMaterial3D_8wq6k")
 size = Vector3(9.7771, 5, 0.5)
 
+[sub_resource type="Resource" id="Resource_ktuqj"]
+script = ExtResource("15_8wq6k")
+species = "CAT_RATION"
+price = 10
+metadata/_custom_type_script = "uid://uf8c3cna17u1"
+
+[sub_resource type="Resource" id="Resource_jdhn5"]
+script = ExtResource("15_8wq6k")
+species = "VACUUM"
+price = 50
+metadata/_custom_type_script = "uid://uf8c3cna17u1"
+
+[sub_resource type="Resource" id="Resource_ti6kc"]
+script = ExtResource("15_8wq6k")
+species = "GOLD_VACUUM"
+price = 1000
+metadata/_custom_type_script = "uid://uf8c3cna17u1"
+
+[sub_resource type="Resource" id="Resource_jetiu"]
+script = ExtResource("15_8wq6k")
+species = "VOID_VACUUM"
+price = 2000
+metadata/_custom_type_script = "uid://uf8c3cna17u1"
+
+[sub_resource type="Resource" id="Resource_bdjmg"]
+script = ExtResource("15_8wq6k")
+species = "POWER_FRUIT"
+price = 100
+metadata/_custom_type_script = "uid://uf8c3cna17u1"
+
+[sub_resource type="Resource" id="Resource_6mgce"]
+script = ExtResource("15_8wq6k")
+species = "CLAWS"
+metadata/_custom_type_script = "uid://uf8c3cna17u1"
+
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_e5241"]
 albedo_color = Color(0, 0, 0, 1)
 
@@ -176,6 +212,7 @@ glow_enabled = true
 fog_enabled = true
 fog_mode = 1
 fog_light_color = Color(0, 0, 0, 1)
+fog_light_energy = 0.0
 fog_density = 1.0
 fog_sky_affect = 0.9
 fog_depth_begin = 70.0
@@ -419,6 +456,7 @@ metadata/_custom_type_script = "uid://bv00h7u1xtx16"
 
 [node name="machine_shop" parent="Fabricatorpart" unique_id=1575499750 groups=["navmesh_source"] instance=ExtResource("3_fyipi")]
 transform = Transform3D(-0.44267818, 0, -0.8966806, 0, 1, 0, 0.8966806, 0, -0.44267818, 103.59693, 29.660946, 97.840454)
+items = Array[ExtResource("15_8wq6k")]([SubResource("Resource_ktuqj"), SubResource("Resource_jdhn5"), SubResource("Resource_ti6kc"), SubResource("Resource_jetiu"), SubResource("Resource_bdjmg"), SubResource("Resource_6mgce")])
 follow_tilt = false
 
 [node name="network" parent="Fabricatorpart" unique_id=577134344 groups=["navmesh_source"] instance=ExtResource("7_uxnku")]

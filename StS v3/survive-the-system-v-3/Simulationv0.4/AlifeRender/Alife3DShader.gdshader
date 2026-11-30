@@ -162,6 +162,16 @@ uniform vec4 hit_color : source_color = vec4(1.0, 0.12, 0.08, 1.0);
 uniform float hit_shake = 0.12;               // sideways shake, relative to the sprite width
 uniform float hit_squash : hint_range(0.0, 0.6) = 0.2;
 
+// Shake (e.g. a tree shaken by the player): a small ring of shaken agents per species,
+// written by the species script (shake_ids = agent index, -1 = empty; shake_amount = 1 at
+// the shake, fading to 0). The top sways side to side, the base stays put.
+#define SHAKE_SLOTS 8
+uniform bool shake_active = false;            // false = nothing shaking: skip the loop
+uniform int shake_ids[SHAKE_SLOTS];
+uniform float shake_amount[SHAKE_SLOTS];
+uniform float shake_strength = 0.08;          // sway at the top, relative to the sprite height
+uniform float shake_speed = 30.0;             // swings per second (x 2 pi)
+
 varying flat int state;
 varying flat int action;
 varying flat int life_cycle;
@@ -374,6 +384,18 @@ void vertex() {
 				vec4(fwd, 0.0),
 				vec4(agent, 1.0));
 		MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+
+		// Shaken: the top swings side to side, fading out (the base stays on the ground)
+		if (shake_active) {
+			float sh = 0.0;
+			for (int s = 0; s < SHAKE_SLOTS; s++) {
+				if (shake_ids[s] == agent_id) sh = max(sh, shake_amount[s]);
+			}
+			if (sh > 0.0) {
+				float t = 1.0 - UV.y;                    // 0 at the base, 1 at the top
+				VERTEX.x += sin(TIME * shake_speed + float(agent_id)) * shake_strength * sh * t;
+			}
+		}
 
 		// Action shapes (local sprite space: x = across, y = up from the feet)
 		if (action == action_charge) {

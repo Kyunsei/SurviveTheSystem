@@ -155,6 +155,7 @@ alifemanager = NodePath("../../AlifeManager")
 camera = NodePath("DebugCamera3D")
 planet_radius = 200.0
 show_key_hints = false
+starting_credits = 50.0
 hitbox_show_time = 0.1
 eat_circle_radius = 12.0
 

@@ -645,7 +645,8 @@ template = "1,2,3 : change_camera
 ESC : free cursor
 L: settings
 F2: Network
-F3: show performances"
+F3: show performances
+F4: give 100 gold"
 metadata/_custom_type_script = "uid://bv00h7u1xtx16"
 
 [node name="Label3D3" type="Label3D" parent="." unique_id=1375069877]
@@ -658,3 +659,37 @@ horizontal_alignment = 0
 
 [node name="machine_shop" parent="." unique_id=1575499750 groups=["navmesh_source"] instance=ExtResource("5_5tkjq")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.215692, 0.29529715, 8.408731)
+catalog = {
+"BUGSHEEP": 10,
+"CAT_RATION": 10,
+"CLAWS": 0,
+"GOLD_VACUUM": 0,
+"POWER_FRUIT": 0,
+"SEEDBAG": 10,
+"VACUUM": 50,
+"VOID_VACUUM": 0
+}
+credits_per_biomass = null
+close_distance_margin = null
+spawn_in_hands = null
+spawn_distance = null
+spawn_spread = null
+icon_size = null
+icons = null
+follow_tilt = null
+tilt_scale = null
+flat_zone_size = null
+flat_zone_center = null
+flat_zone_margin = null
+outside_anchor = null
+anchor_transition = null
+show_flat_zone = null
+bend_agents = null
+bend_agents_above = null
+energy = null
+max_energy = null
+consumption = null
+energy_per_biomass = null
+start_running = null
+label_height = null
+net_sync_interval = null

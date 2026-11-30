@@ -20,6 +20,10 @@ signal credits_changed(credits: float)
 signal bought(species_name: String, price: int)
 
 
+## What the shop sells, in menu order: drag the lines to reorder (ShopItem: species, price,
+## icon). Empty: `catalog` below is used instead.
+@export var items: Array[ShopItem] = []
+## Old way (kept for existing shops): species_name -> price. Ignored when `items` has lines.
 @export var catalog := {"CAT_RATION":10, "VACUUM": 50, "GOLD_VACUUM": 1000, "SEEDBAG": 10,
 "CLAWS": 0, "POWER_FRUIT":0}
 @export var credits_per_biomass := .10        # credits for one unit of biomass
@@ -57,7 +61,21 @@ var _remote_customers := {}                   # host: peer -> [species, index] i
 func _ready() -> void:
 	machine_name = machine_name if machine_name != "Machine" else "Shop"
 	super()                                       # Machine: follow_view from the parent too
+	_catalog_from_items()
 	_build_menu()
+
+
+## `items` (ordered list) -> catalog (a Dictionary keeps its insertion order: the menu order).
+func _catalog_from_items() -> void:
+	if items.is_empty():
+		return
+	catalog = {}
+	for it in items:
+		if it == null or not it.enabled or it.species == "":
+			continue
+		catalog[it.species] = it.price
+		if it.icon != null:
+			icons[it.species] = it.icon
 
 
 

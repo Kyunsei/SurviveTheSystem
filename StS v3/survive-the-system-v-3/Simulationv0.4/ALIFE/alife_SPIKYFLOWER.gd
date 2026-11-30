@@ -217,7 +217,7 @@ func _pollinated(p: Vector3, pol_ids: PackedInt32Array, r2: float) -> bool:
 
 ## Only seedlings can be picked up; grown flowers stay planted.
 func can_be_carried(i: int) -> bool:
-	return current_life_state[i] == 0
+	return true
 
 
 # --- Spikes (main thread, between ticks) ------------------------------------------------
@@ -267,6 +267,7 @@ func _prick(vsp, j: int) -> void:
 	if "damage_reduction" in vsp:
 		taken = maxf(spike_damage - vsp.damage_reduction, 0.0)
 	if taken <= 0.0:
+		vsp.shake(j)                           # armour: no damage, it just shakes
 		return
 	var before: float = vsp.current_health[j]
 	vsp.current_health[j] = maxf(before - taken, 0.0)

@@ -19,6 +19,7 @@
 [ext_resource type="AudioStream" uid="uid://k57qtuborndm" path="res://assets/Sounds/SurviveTheSystem_SDH_Sounds_NPCSounds_CatGreet03.wav" id="13_gc7do"]
 [ext_resource type="Script" uid="uid://e74p4wr55k8i" path="res://Simulationv0.4/settings_player/settings.gd" id="14_c2p7u"]
 [ext_resource type="AudioStream" uid="uid://debrk7oj3afyq" path="res://assets/Sounds/SurviveTheSystem_SDH_Sounds_Spaceship_ShipAmbience01_00Complete.wav" id="15_psskn"]
+[ext_resource type="PackedScene" uid="uid://b7qymojkp2c4y" path="res://Simulationv0.4/DEBUG/disclaimer.tscn" id="20_gc7do"]
 
 [sub_resource type="Resource" id="Resource_601sg"]
 script = ExtResource("12_5pm1s")
@@ -73,7 +74,6 @@ world = NodePath("WorldManager")
 alifemanager = NodePath("AlifeManager")
 render_manager = NodePath("AlifeRendererManager")
 playercontrol = NodePath("PlayerController")
-pipelined_tick = true
 max_tick_delta = 1.0
 
 [node name="WorldManager" type="Node" parent="." unique_id=1919047462 node_paths=PackedStringArray("controller")]
@@ -223,3 +223,8 @@ script = ExtResource("14_c2p7u")
 [node name="AudioStreamPlayer" type="AudioStreamPlayer" parent="." unique_id=612326910]
 stream = ExtResource("15_psskn")
 autoplay = true
+
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1946903686]
+layer = 110
+
+[node name="Disclaimer" parent="CanvasLayer" unique_id=1681767638 instance=ExtResource("20_gc7do")]

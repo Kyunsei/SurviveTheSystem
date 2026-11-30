@@ -639,7 +639,10 @@ func _attack(pl: Pilot) -> void:
 		if "damage_reduction" in hsp:
 			taken = maxf(damage - hsp.damage_reduction, 0.0)   # armour: flat reduction
 		if taken <= 0.0:
-			continue                                  # armour: no damage, no hurt effect
+			# Armour: no damage, no red flash: it shakes (and e.g. a tree drops fruits)
+			hsp.shake(j)
+			hsp.on_blocked(j, sp, i)
+			continue
 		var b: float = before - taken
 		hsp.current_health[j] = maxf(b, 0.0)
 		DamageEffects.hit(hsp, j, before - hsp.current_health[j])   # flash + number
