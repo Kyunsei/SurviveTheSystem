@@ -18,7 +18,7 @@ const SAVE_PATH := "user://game_settings.cfg"
 
 @export var player: PlayerController
 ## Scene loaded by "Return to menu" (empty = the button is hidden).
-@export_file("*.tscn") var main_menu_scene := ""
+@export_file("*.tscn") var main_menu_scene := "res://Menus/Network/client_menu.tscn"
 
 @export_group("Colors")
 @export var panel_color := Color(0.86, 0.88, 0.92, 0.97)
@@ -351,8 +351,14 @@ func _build_general() -> Control:
 		game.add_child(menu)
 	var quit := Button.new()
 	quit.text = "Quit game"
-	quit.pressed.connect(func(): get_tree().quit())
+	quit.pressed.connect(_quit_game)
 	game.add_child(quit)
+	# New game: the save is erased (two clicks: the first one asks to confirm)
+	var reset := Button.new()
+	reset.text = "Reset save"
+	reset.tooltip_text = "Forget every world, the credits and the character: a new game"
+	reset.pressed.connect(_on_reset_pressed.bind(reset))
+	game.add_child(reset)
 	box.add_child(game)
 
 	# Scrolls when the window is too small for every setting
@@ -523,11 +529,42 @@ func _update_slider_labels() -> void:
 
 func _return_to_menu() -> void:
 	get_tree().paused = false
+	SceneMemory.save_and_write(get_tree())        # this world kept for next time (+ disk)
 	# Leave the online game, if any
 	if not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
 		multiplayer.multiplayer_peer.close()
 		multiplayer.multiplayer_peer = null
 	get_tree().change_scene_to_file(main_menu_scene)
+
+
+## Quit: the game is saved first (quit() doesn't go through the window's close request).
+func _quit_game() -> void:
+	SceneMemory.save_and_write(get_tree())
+	get_tree().quit()
+
+
+var _reset_armed := false
+
+## First click: "Sure?" for 3 seconds. Second click: reset (the scene reloads).
+## A client can't reset the host's game: the button only says so.
+func _on_reset_pressed(btn: Button) -> void:
+	if Network.is_client():
+		btn.text = "Only the host can reset"
+		get_tree().create_timer(2.0).timeout.connect(func(): btn.text = "Reset save")
+		return
+	if not _reset_armed:
+		_reset_armed = true
+		btn.text = "Sure? Click again"
+		get_tree().create_timer(3.0).timeout.connect(func():
+			_reset_armed = false
+			if is_instance_valid(btn):
+				btn.text = "Reset save")
+		return
+	_reset_armed = false
+	btn.text = "Reset save"
+	close_panel()
+	get_tree().paused = false
+	SceneMemory.reset(get_tree())
 
 
 # --- Controls tab ------------------------------------------------------------------

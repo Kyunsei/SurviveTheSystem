@@ -166,5 +166,12 @@ func _on_button_2_pressed() -> void:
 
 
 func _on_creative_debug_2_pressed() -> void:
-	get_tree().change_scene_to_file("res://Simulationv0.4/world/cat_station/main_cat_station.tscn")
-	
+	var path := SceneMemory.continue_path()
+	if path == "":
+		path = "res://Simulationv0.4/world/cat_station/main_cat_station.tscn"   # new game
+	Network.change_scene(path)
+
+
+func _on_reset_pressed() -> void:
+	SceneMemory.reset(get_tree())
+	pass # Replace with function body.

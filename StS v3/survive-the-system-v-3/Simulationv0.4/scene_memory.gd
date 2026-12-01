@@ -6,18 +6,32 @@ class_name SceneMemory
 ##              with the player to the next scene (credits already do: Wallet)
 ##   collector  the collector's mission state: goes with the ship to the next scene
 ## Saved by Network.change_scene (host / solo), just before the scene changes.
+##
+## ON DISK (user://save.dat): written at every scene change and when the game closes
+## (Network catches the close), read when the game starts (Network._ready). Kept: the
+## worlds, the host's character stats, its credits and bank, the collector, the last scene.
+##   SceneMemory.continue_path()   the scene to go back to (a menu's Continue button)
+##   SceneMemory.reset(tree)       new game: everything forgotten; the current scene is
+##                                 reloaded (a new world is generated)
 
 static var worlds := {}                       # scene path -> AlifeManager.save_state()
 static var players := {}                      # peer -> {species, energy, health, ...}
 static var collector := {}                    # Collector.save_state()
 static var _saved_root := 0                   # instance id of the scene already saved (once)
+static var last_scene := ""                   # the scene the game was in (Continue)
+
+const SAVE_PATH := "user://save.dat"
+const SAVE_VERSION := 1
 
 
 ## Host / solo, right before leaving the current scene: saves its world, the players'
 ## characters and the collector.
-static func before_leave(tree: SceneTree) -> void:
+static func before_leave(tree: SceneTree, next_scene := "") -> void:
 	if tree.current_scene != null:
 		save_scene(tree.current_scene)
+	if next_scene != "":
+		last_scene = next_scene                   # Continue goes where we're going
+	write_disk()
 
 
 ## Saves scene `root` (its world, the players' characters, the collector). Also called when
@@ -58,6 +72,7 @@ static func save_scene(root: Node) -> void:
 				}
 				skip.append([sp.species_name, i])
 		_saved_root = root.get_instance_id()
+		last_scene = root.scene_file_path
 		worlds[root.scene_file_path] = am.save_state(skip)
 		am.halt()                                 # no tick after the save: the world stays as saved
 		print("SceneMemory: saved %s (%d players)" % [root.scene_file_path, skip.size()])
@@ -83,6 +98,119 @@ static func apply_player(sp, i: int, peer: int) -> void:
 	sp.current_life_state[i] = s["life"]
 	sp.current_size[i] = s["size"]
 	sp.current_biomass[i] = s["biomass"]
+
+
+# --- On disk -----------------------------------------------------------------------------
+
+## Writes everything to SAVE_PATH (host / solo). Compressed; objects (resources...) are
+## left out: only plain data is saved.
+static func write_disk() -> void:
+	var d := {
+		"version": SAVE_VERSION,
+		"worlds": worlds,
+		"player": players.get(1, {}),         # the host's character (clients: new ids each time)
+		"credits": Wallet.get_credits(1),
+		"bank": Wallet.get_bank(1),
+		"collector": collector,
+		"last_scene": last_scene,
+	}
+	var f := FileAccess.open_compressed(SAVE_PATH, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	if f == null:
+		push_warning("SceneMemory: can't write %s (%s)" % [SAVE_PATH, error_string(FileAccess.get_open_error())])
+		return
+	f.store_var(_plain(d), false)
+	f.close()
+	print("SceneMemory: saved to disk (%d worlds)" % worlds.size())
+
+
+## Reads SAVE_PATH, if there is one (at game start).
+static func load_disk() -> void:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return
+	var f := FileAccess.open_compressed(SAVE_PATH, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	if f == null:
+		push_warning("SceneMemory: can't read %s" % SAVE_PATH)
+		return
+	var d = f.get_var(false)
+	f.close()
+	if not (d is Dictionary) or d.get("version", 0) != SAVE_VERSION:
+		push_warning("SceneMemory: %s is from another version: ignored" % SAVE_PATH)
+		return
+	worlds = d.get("worlds", {})
+	players = {}
+	if not (d.get("player", {}) as Dictionary).is_empty():
+		players[1] = d["player"]
+	collector = d.get("collector", {})
+	last_scene = d.get("last_scene", "")
+	Wallet.set_credits(1, d.get("credits", Wallet.starting_credits))
+	Wallet.set_bank(1, d.get("bank", 0.0))
+	print("SceneMemory: loaded from disk (%d worlds, last scene %s)" % [worlds.size(), last_scene])
+
+
+## Saves the current scene and writes the disk (the game is closing). Host / solo only.
+static func save_and_write(tree: SceneTree) -> void:
+	if _is_client(tree):
+		return
+	if tree.current_scene != null:
+		save_scene(tree.current_scene)
+		last_scene = tree.current_scene.scene_file_path
+	write_disk()
+
+
+## The scene to continue in (the last one played), or "" if there's no save.
+static func continue_path() -> String:
+	return last_scene if last_scene != "" and ResourceLoader.exists(last_scene) else ""
+
+
+## New game: every world, the character stats, the credits, the collector and the save
+## file are forgotten. If the current scene has a world, it's reloaded (generated anew),
+## for everyone online. Host / solo only (a menu button, a debug key...).
+static func reset(tree: SceneTree, reload := true) -> void:
+	if _is_client(tree):
+		return
+	worlds.clear()
+	players.clear()
+	collector = {}
+	last_scene = ""
+	Wallet._by_peer.clear()
+	Wallet._bank_by_peer.clear()
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	print("SceneMemory: reset")
+	var root := tree.current_scene
+	if not reload or root == null or root.scene_file_path == "" \
+			or _find(root, "AlifeManager") == null:
+		return
+	_saved_root = root.get_instance_id()          # its closing must not save it again
+	var net := tree.root.get_node_or_null("Network")
+	if net != null:
+		net.change_scene(root.scene_file_path)    # everyone reloads it
+	else:
+		tree.reload_current_scene.call_deferred()
+
+
+static func _is_client(tree: SceneTree) -> bool:
+	var mp := tree.root.multiplayer
+	return mp.has_multiplayer_peer() and not (mp.multiplayer_peer is OfflineMultiplayerPeer) \
+			and not mp.is_server()
+
+
+## A copy with only plain data (no objects: they can't be written without code inside).
+static func _plain(v):
+	if v is Object:
+		return null
+	if v is Dictionary:
+		var d := {}
+		for k in v:
+			if not (k is Object):
+				d[k] = _plain(v[k])
+		return d
+	if v is Array:
+		for x in v:
+			if x is Object:                       # an array of resources (e.g. NpcData): skip
+				return []
+		return v
+	return v
 
 
 ## First node of class `cls` (class_name) under n.

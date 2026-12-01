@@ -19,7 +19,7 @@ signal player_left(peer_id: int)
 const DEFAULT_PORT := 7777
 const MAX_CLIENTS := 8
 const CHANNELS := 2                           # 0: reliable messages + inputs, 1: snapshots
-const PROTOCOL := 8                           # bump when messages change: old clients are refused
+const PROTOCOL := 9                           # bump when messages change: old clients are refused
 
 ## peer_id -> {"name": String, "slot": int (pilot slot on the host, -1 = none)}
 var players := {}
@@ -29,12 +29,19 @@ var _pending: Array[int] = []                 # host: players waiting for our sc
 
 
 func _ready() -> void:
+	SceneMemory.load_disk()                   # the save of the last game (before any scene)
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	# _pending is cleared in leave()
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_on_connected)
 	multiplayer.connection_failed.connect(_on_connection_failed)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
+
+
+## The game window is closing: save the current scene and write the save file.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		SceneMemory.save_and_write(get_tree())
 
 
 # --- Status --------------------------------------------------------------------------------
@@ -114,7 +121,7 @@ func _on_peer_disconnected(id: int) -> void:
 
 func _on_connected() -> void:
 	# Connected at the ENet level: introduce ourselves, the host answers with _welcome
-	_hello.rpc_id(1, PROTOCOL, player_name)
+	_hello.rpc_id(1, PROTOCOL, player_name, _current_scene())
 
 
 func _on_connection_failed() -> void:
@@ -133,12 +140,18 @@ func _on_server_disconnected() -> void:
 # Client -> host
 
 @rpc("any_peer", "call_remote", "reliable")
-func _hello(protocol: int, pname: String) -> void:
+func _hello(protocol: int, pname: String, scene := "") -> void:
 	if not is_host():
 		return
 	var id := multiplayer.get_remote_sender_id()
 	if protocol != PROTOCOL:
 		_refused.rpc_id(id, "different game version (host %d, you %d)" % [PROTOCOL, protocol])
+		return
+	# Not in our scene: it goes there first, and says hello again once it's loaded
+	var ours := _current_scene()
+	if ours != "" and scene != ours:
+		print("Network: peer %d is in %s, sent to %s" % [id, scene, ours])
+		_change_scene.rpc_id(id, ours)
 		return
 	var is_new := not players.has(id)
 	players[id] = {"name": pname.left(24), "slot": -1}
@@ -164,7 +177,12 @@ func accept_pending() -> void:
 ## Client: introduce ourselves (again) to the host, e.g. after a scene change.
 func say_hello() -> void:
 	if is_client():
-		_hello.rpc_id(1, PROTOCOL, player_name)
+		_hello.rpc_id(1, PROTOCOL, player_name, _current_scene())
+
+
+func _current_scene() -> String:
+	var s := get_tree().current_scene
+	return s.scene_file_path if s != null else ""
 
 
 # --- Scene change ---------------------------------------------------------------------------
@@ -174,7 +192,7 @@ func say_hello() -> void:
 func change_scene(path: String) -> void:
 	if is_client():
 		return                                # only the host decides
-	SceneMemory.before_leave(get_tree())      # this world, the players' stats, the collector
+	SceneMemory.before_leave(get_tree(), path)   # this world, the players' stats, the collector (+ disk)
 	if is_host():
 		_change_scene.rpc(path)
 		for id in players:
