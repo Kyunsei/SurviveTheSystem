@@ -21,6 +21,8 @@ static var _saved_root := 0                   # instance id of the scene already
 static var last_scene := ""                   # the scene the game was in (Continue)
 ## What the ship carries to the next scene (LaunchButton): [{species, index, local, values}]
 static var cargo: Array = []
+## Biomass delivered so far (every cash out adds to it): the DeliveryBar.
+static var delivered := 0.0
 static var cargo_from := ""                   # the scene it was taken from (left out of its save)
 
 const SAVE_PATH := "user://save.dat"
@@ -122,6 +124,7 @@ static func write_disk() -> void:
 		"collector": collector,
 		"last_scene": last_scene,
 		"cargo": cargo,
+		"delivered": delivered,
 	}
 	var f := FileAccess.open_compressed(SAVE_PATH, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if f == null:
@@ -152,6 +155,7 @@ static func load_disk() -> void:
 	collector = d.get("collector", {})
 	last_scene = d.get("last_scene", "")
 	cargo = d.get("cargo", [])
+	delivered = d.get("delivered", 0.0)
 	Wallet.set_credits(1, d.get("credits", Wallet.starting_credits))
 	Wallet.set_bank(1, d.get("bank", 0.0))
 	print("SceneMemory: loaded from disk (%d worlds, last scene %s)" % [worlds.size(), last_scene])
@@ -182,6 +186,7 @@ static func reset(tree: SceneTree, reload := true) -> void:
 	collector = {}
 	last_scene = ""
 	cargo.clear()
+	delivered = 0.0
 	Wallet._by_peer.clear()
 	Wallet._bank_by_peer.clear()
 	if FileAccess.file_exists(SAVE_PATH):

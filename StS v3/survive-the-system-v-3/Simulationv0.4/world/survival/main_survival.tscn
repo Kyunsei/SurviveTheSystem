@@ -1,37 +1,31 @@
-[gd_scene format=3 uid="uid://ddwid8hp5y3wg"]
+[gd_scene format=3 uid="uid://cyf2bp4vbytiw"]
 
-[ext_resource type="Script" uid="uid://t73foqwu31or" path="res://Simulationv0.4/world/main_planet.gd" id="1_bw5t7"]
-[ext_resource type="Script" uid="uid://cvjfonwy8nib8" path="res://Simulationv0.4/world/world.gd" id="2_75l55"]
-[ext_resource type="PackedScene" uid="uid://cve3fjbgy61t7" path="res://Simulationv0.4/world/planet/render_world3D.tscn" id="3_s3gqa"]
-[ext_resource type="Shader" uid="uid://bumvosvqkpook" path="res://Simulationv0.4/world/planet/cloud_shader.gdshader" id="4_uch6d"]
-[ext_resource type="Script" uid="uid://diu7eeimg7aq6" path="res://Simulationv0.4/cloud.gd" id="5_daoot"]
-[ext_resource type="Script" uid="uid://dht5a0fts2itw" path="res://Simulationv0.4/ALIFE/alife_manager.gd" id="6_v40n0"]
-[ext_resource type="Script" uid="uid://2l27ex6lbnsg" path="res://Simulationv0.4/AlifeRender/rendering_manager.gd" id="7_uav8h"]
-[ext_resource type="Script" uid="uid://ho84xf8t3j3k" path="res://Simulationv0.4/AlifeRender/damageeffects.gd" id="8_0xjtu"]
-[ext_resource type="Script" uid="uid://cbbycsjug3oy0" path="res://Simulationv0.4/held_scene_manager.gd" id="9_t11e0"]
-[ext_resource type="Script" uid="uid://cl3q2rgl5b6oq" path="res://Simulationv0.4/sound_manager.gd" id="11_hqt0q"]
-[ext_resource type="PackedScene" uid="uid://np3kssy27l53" path="res://Simulationv0.4/Machine/machine_collector.tscn" id="12_f0uto"]
-[ext_resource type="PackedScene" uid="uid://caoxvf0edd2sq" path="res://Simulationv0.4/Machine/teleport_machine.tscn" id="13_3swg1"]
-[ext_resource type="PackedScene" uid="uid://cfclneaiqoop4" path="res://Simulationv0.4/Machine/collector_button.tscn" id="15_eq6gs"]
-[ext_resource type="Script" uid="uid://ckvt014hdkps8" path="res://Simulationv0.4/player/player_control.gd" id="18_qv0e7"]
-[ext_resource type="Script" uid="uid://edndstn7d2e7" path="res://Simulationv0.4/DEBUG/DEBUG_camera_3d.gd" id="19_5w8l5"]
-[ext_resource type="Script" uid="uid://cl7etd8s32kjr" path="res://Simulationv0.4/Network/netsession.gd" id="19_8hkxu"]
-[ext_resource type="Script" uid="uid://cb1dy5r8oilmj" path="res://Simulationv0.4/world/nav_world.gd" id="20_j3tre"]
-[ext_resource type="Resource" uid="uid://mof1rmq2uyjb" path="res://navworld_grid_planet2.res" id="20_t66no"]
-[ext_resource type="Script" uid="uid://e74p4wr55k8i" path="res://Simulationv0.4/settings_player/settings.gd" id="21_eq6gs"]
-[ext_resource type="PackedScene" uid="uid://bu7tn4cxtpkt6" path="res://Simulationv0.4/Machine/new_ship.tscn" id="21_t66no"]
-[ext_resource type="PackedScene" uid="uid://fhyxgh24pgus" path="res://Simulationv0.4/Machine/start_button.tscn" id="22_24cqq"]
-[ext_resource type="Resource" uid="uid://bkxibycfi7gx0" path="res://collector_grid_planet.res" id="22_t66no"]
-[ext_resource type="Script" uid="uid://cgatnf7j5s7cu" path="res://Simulationv0.4/world/ambiantsound.gd" id="23_fw75y"]
-[ext_resource type="AudioStream" uid="uid://w5t472uxepbd" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_03Trees.wav" id="24_5k3le"]
-[ext_resource type="AudioStream" uid="uid://dkrfsi8r8f2aj" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_04Spider.wav" id="25_2o7sn"]
-[ext_resource type="AudioStream" uid="uid://btywbeiwsbmve" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_05JellyBees.wav" id="26_rfq03"]
-[ext_resource type="AudioStream" uid="uid://cdwjs0s7bu1sg" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_06Atmos.wav" id="27_1vjqs"]
-[ext_resource type="AudioStream" uid="uid://cqo7km3joeoe5" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_02Sheep.wav" id="27_5k3le"]
+[ext_resource type="Script" uid="uid://t73foqwu31or" path="res://Simulationv0.4/world/planet/main_planet.gd" id="1_8hnqw"]
+[ext_resource type="Script" uid="uid://cvjfonwy8nib8" path="res://Simulationv0.4/world/world.gd" id="2_ytx3u"]
+[ext_resource type="PackedScene" uid="uid://cve3fjbgy61t7" path="res://Simulationv0.4/world/planet/render_world3D.tscn" id="3_arbsh"]
+[ext_resource type="Shader" uid="uid://bumvosvqkpook" path="res://Simulationv0.4/world/planet/cloud_shader.gdshader" id="4_2tws0"]
+[ext_resource type="Script" uid="uid://diu7eeimg7aq6" path="res://Simulationv0.4/cloud.gd" id="5_xfqtb"]
+[ext_resource type="Script" uid="uid://dht5a0fts2itw" path="res://Simulationv0.4/ALIFE/alife_manager.gd" id="6_u2yoi"]
+[ext_resource type="Script" uid="uid://2l27ex6lbnsg" path="res://Simulationv0.4/AlifeRender/rendering_manager.gd" id="7_ttc1k"]
+[ext_resource type="Script" uid="uid://ho84xf8t3j3k" path="res://Simulationv0.4/AlifeRender/damageeffects.gd" id="8_tf756"]
+[ext_resource type="Script" uid="uid://cbbycsjug3oy0" path="res://Simulationv0.4/held_scene_manager.gd" id="9_wbn56"]
+[ext_resource type="Script" uid="uid://cl3q2rgl5b6oq" path="res://Simulationv0.4/sound_manager.gd" id="10_0dy7u"]
+[ext_resource type="Script" uid="uid://ckvt014hdkps8" path="res://Simulationv0.4/player/player_control.gd" id="16_aajio"]
+[ext_resource type="Script" uid="uid://edndstn7d2e7" path="res://Simulationv0.4/DEBUG/DEBUG_camera_3d.gd" id="17_so0ip"]
+[ext_resource type="Script" uid="uid://cl7etd8s32kjr" path="res://Simulationv0.4/Network/netsession.gd" id="18_co1x3"]
+[ext_resource type="Script" uid="uid://cb1dy5r8oilmj" path="res://Simulationv0.4/world/nav_world.gd" id="19_b6eqs"]
+[ext_resource type="Resource" uid="uid://mof1rmq2uyjb" path="res://navworld_grid_planet2.res" id="20_v6pyb"]
+[ext_resource type="Script" uid="uid://e74p4wr55k8i" path="res://Simulationv0.4/settings_player/settings.gd" id="22_gucog"]
+[ext_resource type="Script" path="res://Simulationv0.4/world/ambiantsound.gd" id="23_io361"]
+[ext_resource type="AudioStream" uid="uid://cdwjs0s7bu1sg" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_06Atmos.wav" id="24_44778"]
+[ext_resource type="AudioStream" uid="uid://cqo7km3joeoe5" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_02Sheep.wav" id="25_8n0rx"]
+[ext_resource type="AudioStream" uid="uid://btywbeiwsbmve" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_05JellyBees.wav" id="26_yfn0q"]
+[ext_resource type="AudioStream" uid="uid://dkrfsi8r8f2aj" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_04Spider.wav" id="27_g1yu5"]
+[ext_resource type="AudioStream" uid="uid://w5t472uxepbd" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_03Trees.wav" id="28_64a01"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_bk4o6"]
 render_priority = 0
-shader = ExtResource("4_uch6d")
+shader = ExtResource("4_2tws0")
 shader_parameter/wrap_center = Vector3(0, 0, 0)
 shader_parameter/sheet_center = Vector3(0, 0, 0)
 shader_parameter/world_size = Vector2(240, 240)
@@ -61,20 +55,9 @@ cell_size = 0.1
 agent_height = 1.0
 agent_radius = 0.1
 
-[sub_resource type="NavigationMesh" id="NavigationMesh_j3tre"]
-vertices = PackedVector3Array(130.76639, 25.973732, 119, 133.06638, 25.973732, 119.1, 133.06638, 25.973732, 118.5, 133.76639, 25.973732, 118.4, 133.66638, 25.973732, 116.1, 130.76639, 25.973732, 116.1, 135.66638, 25.973732, 118.4, 135.76639, 25.973732, 116.1, 136.36638, 25.973732, 118.5, 136.36638, 25.973732, 120.7, 138.56638, 25.973732, 120.7, 138.56638, 25.973732, 116.1, 133.26639, 33.973732, 118.6, 133.26639, 33.973732, 121.5, 136.16638, 33.973732, 121.5, 136.16638, 33.973732, 118.6, 133.36638, 25.973732, 118.7, 133.36638, 25.973732, 121.4, 136.06638, 25.973732, 121.4, 136.06638, 25.973732, 118.7, 130.76639, 25.973732, 121.1, 133.06638, 25.973732, 121, 136.16638, 25.973732, 121.7, 135.36638, 25.973732, 121.7, 135.36638, 25.973732, 123.9, 136.36638, 25.973732, 121.5, 138.56638, 25.973732, 123.9, 133.16638, 25.973732, 121.7, 130.76639, 25.973732, 123.9)
-polygons = [PackedInt32Array(2, 1, 0), PackedInt32Array(4, 3, 2), PackedInt32Array(0, 5, 2), PackedInt32Array(2, 5, 4), PackedInt32Array(6, 3, 7), PackedInt32Array(7, 3, 4), PackedInt32Array(8, 6, 7), PackedInt32Array(10, 9, 8), PackedInt32Array(7, 11, 8), PackedInt32Array(8, 11, 10), PackedInt32Array(15, 14, 12), PackedInt32Array(12, 14, 13), PackedInt32Array(19, 18, 16), PackedInt32Array(16, 18, 17), PackedInt32Array(21, 20, 1), PackedInt32Array(1, 20, 0), PackedInt32Array(24, 23, 22), PackedInt32Array(10, 25, 9), PackedInt32Array(25, 10, 22), PackedInt32Array(22, 10, 26), PackedInt32Array(22, 26, 24), PackedInt32Array(20, 21, 27), PackedInt32Array(27, 23, 24), PackedInt32Array(20, 27, 28), PackedInt32Array(28, 27, 24)]
-geometry_parsed_geometry_type = 0
-geometry_source_geometry_mode = 1
-geometry_source_group_name = &"navmesh_source2"
-cell_size = 0.1
-cell_height = 0.1
-agent_height = 1.0
-agent_radius = 0.1
-
 [node name="NewSimulationManager" type="Node" unique_id=1440062817 node_paths=PackedStringArray("player_spawn", "world", "alifemanager", "render_manager", "playercontrol")]
-script = ExtResource("1_bw5t7")
-player_spawn = NodePath("ArtefactManager/new_ship/spanwplace")
+script = ExtResource("1_8hnqw")
+player_spawn = NodePath("")
 world = NodePath("World")
 alifemanager = NodePath("AlifeManager")
 render_manager = NodePath("RendererManager")
@@ -82,11 +65,11 @@ playercontrol = NodePath("Control/PlayerControl")
 pipelined_tick = true
 
 [node name="World" type="Node" parent="." unique_id=212681917 node_paths=PackedStringArray("controller", "renderer3D")]
-script = ExtResource("2_75l55")
+script = ExtResource("2_ytx3u")
 controller = NodePath("../Control/PlayerControl")
 renderer3D = NodePath("Render_World3D")
 
-[node name="Render_World3D" parent="World" unique_id=1366239665 instance=ExtResource("3_s3gqa")]
+[node name="Render_World3D" parent="World" unique_id=1366239665 instance=ExtResource("3_arbsh")]
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="World" unique_id=1336609770]
 transform = Transform3D(1, 0, 0, 0, -4.3711385e-08, 1, 0, -0.99999994, -4.371139e-08, 0, 0, 0)
@@ -96,114 +79,44 @@ shadow_enabled = true
 
 [node name="cloud" type="MeshInstance3D" parent="World" unique_id=1787707122 node_paths=PackedStringArray("camera", "sim_manager")]
 material_override = SubResource("ShaderMaterial_bk4o6")
-script = ExtResource("5_daoot")
+script = ExtResource("5_xfqtb")
 camera = NodePath("../../Control/PlayerControl/DebugCamera3D")
 sim_manager = NodePath("../..")
 height = 60.0
 radius = 120.0
 
 [node name="AlifeManager" type="Node" parent="." unique_id=1403663435 node_paths=PackedStringArray("world", "sim_manager")]
-script = ExtResource("6_v40n0")
+script = ExtResource("6_u2yoi")
 world = NodePath("../World")
 sim_manager = NodePath("..")
 detect_tick_changes = false
 
 [node name="RendererManager" type="Node" parent="." unique_id=871390878 node_paths=PackedStringArray("alifemanager", "world", "sun")]
-script = ExtResource("7_uav8h")
+script = ExtResource("7_ttc1k")
 alifemanager = NodePath("../AlifeManager")
 world = NodePath("../World")
 sun = NodePath("../World/DirectionalLight3D")
 
 [node name="damaageeffect" type="Node" parent="RendererManager" unique_id=692461232 node_paths=PackedStringArray("camera")]
-script = ExtResource("8_0xjtu")
+script = ExtResource("8_tf756")
 camera = NodePath("../../Control/PlayerControl/DebugCamera3D")
 show_numbers = false
 
 [node name="held_scene_manager" type="Node3D" parent="RendererManager" unique_id=431835665 node_paths=PackedStringArray("alifemanager", "camera")]
 process_mode = 3
-script = ExtResource("9_t11e0")
+script = ExtResource("9_wbn56")
 alifemanager = NodePath("../../AlifeManager")
 camera = NodePath("../../Control/PlayerControl/DebugCamera3D")
 
 [node name="SoundManager" type="Node" parent="." unique_id=895262020]
-script = ExtResource("11_hqt0q")
+script = ExtResource("10_0dy7u")
 
 [node name="ArtefactManager" type="Node" parent="." unique_id=1444813330]
-
-[node name="collector" parent="ArtefactManager" unique_id=496319087 node_paths=PackedStringArray("ride_on") instance=ExtResource("12_f0uto")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 134.66638, 25.523731, 120)
-factor = 1.0
-ride_on = NodePath("../new_ship")
-anchor_transition = 0.0
-bend_agents = true
-bend_agents_above = 5.0
-interact_range = 8.0
-
-[node name="TP_machine3" parent="ArtefactManager" unique_id=468287379 instance=ExtResource("13_3swg1")]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 116.143, 0.75117064, 120.122)
-tp_pos = Vector3(120, 27, 120)
-new_ground = 41.0
-ride_enabled = false
-outside_anchor = 1
-anchor_transition = 0.0
-
-[node name="new_ship" parent="ArtefactManager" unique_id=761211231 instance=ExtResource("21_t66no")]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 120, 25, 120)
-outside_anchor = 1
-
-[node name="start_button" parent="ArtefactManager/new_ship" unique_id=1408444992 node_paths=PackedStringArray("ship", "collector", "alifemanager") instance=ExtResource("22_24cqq")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5762787e-07, 0.5580349, -8.485916)
-next_scene = "uid://3d5fvuhyh3m0"
-ship = NodePath("..")
-ship_zone_size = Vector3(0, 0, 0)
-ship_zone_center = Vector3(0, 0, 0)
-ship_zone_height = 4.0
-collector = NodePath("../../collector")
-alifemanager = NodePath("../../../AlifeManager")
-cargo_ignore = Array[String]([])
-prompt_text = "Press %s to travel"
-message_time = 3.0
-popup_font_size = 22
-follow_view = true
-ride_enabled = true
-follow_tilt = true
-tilt_scale = 1.0
-flat_zone_size = Vector3(0, 0, 0)
-flat_zone_center = Vector3(0, 0, 0)
-flat_zone_margin = Vector3(0, 0, 0)
-outside_anchor = 0
-anchor_transition = 2.0
-show_flat_zone = false
-bend_agents = false
-bend_agents_above = 3.0
-machine_name = "Machine"
-energy = 0.0
-max_energy = 100.0
-consumption = 2.0
-energy_per_biomass = 1.0
-start_running = false
-interact_range = 2.0
-label_height = 2.0
-net_sync_interval = 0.2
-
-[node name="spanwplace" type="Node3D" parent="ArtefactManager/new_ship" unique_id=257984909]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.1119843, 1.614521, 4.2865067)
-
-[node name="Node3D2" type="Node3D" parent="ArtefactManager/new_ship" unique_id=1590320061]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.47493935, 14.236244)
-
-[node name="collector_button" parent="ArtefactManager/new_ship" unique_id=1423835518 node_paths=PackedStringArray("target", "up_point", "nav_world", "alifemanager", "floor_nav") instance=ExtResource("15_eq6gs")]
-transform = Transform3D(0.05527606, 0, -0.9984711, 0, 1, 0, 0.9984711, 0, 0.05527606, 5.4416428, 0.8479271, 12.962334)
-target = NodePath("../../collector")
-up_point = NodePath("../Node3D2")
-nav_world = NodePath("../../../Navigation/NavWorld")
-alifemanager = NodePath("../../../AlifeManager")
-floor_nav = NodePath("../../../Navigation/NavWorldCollector")
 
 [node name="Control" type="Node" parent="." unique_id=344251585]
 
 [node name="PlayerControl" type="Node" parent="Control" unique_id=938769931 node_paths=PackedStringArray("alifemanager", "camera")]
-script = ExtResource("18_qv0e7")
+script = ExtResource("16_aajio")
 alifemanager = NodePath("../../AlifeManager")
 camera = NodePath("DebugCamera3D")
 planet_radius = 200.0
@@ -215,15 +128,15 @@ eat_circle_radius = 12.0
 [node name="DebugCamera3D" type="Camera3D" parent="Control/PlayerControl" unique_id=2122777896]
 transform = Transform3D(-0.70710677, 0.02467767, -0.706676, 0, 0.99939084, 0.034899496, 0.70710677, 0.02467767, -0.706676, -10, 28, -10)
 current = true
-script = ExtResource("19_5w8l5")
+script = ExtResource("17_so0ip")
 follow_height_offset = 1.5
 
 [node name="NetSession" type="Node" parent="." unique_id=894049463 node_paths=PackedStringArray("alifemanager", "sim_manager", "controller", "spawn_point")]
-script = ExtResource("19_8hkxu")
+script = ExtResource("18_co1x3")
 alifemanager = NodePath("../AlifeManager")
 sim_manager = NodePath("..")
 controller = NodePath("../Control/PlayerControl")
-spawn_point = NodePath("../ArtefactManager/new_ship/spanwplace")
+spawn_point = NodePath("")
 snapshot_rate = 45.0
 interest_radius = 80.0
 max_agents_per_snapshot = 8000
@@ -233,48 +146,32 @@ metadata/_custom_type_script = "uid://cl7etd8s32kjr"
 [node name="Navigation" type="Node" parent="." unique_id=1575364666]
 
 [node name="NavWorld" type="Node3D" parent="Navigation" unique_id=1969547386 node_paths=PackedStringArray("alifemanager", "navigation_region")]
-script = ExtResource("20_j3tre")
+script = ExtResource("19_b6eqs")
 alifemanager = NodePath("../../AlifeManager")
 navigation_region = NodePath("../NavigationRegion3D")
 species_names = PackedStringArray()
 exclude_species = PackedStringArray()
 grid_cell = 0.2
-baked_grid = ExtResource("20_t66no")
+baked_grid = ExtResource("20_v6pyb")
 grid_file = "res://navworld_grid_planet2.res"
 metadata/_custom_type_script = "uid://cb1dy5r8oilmj"
 
 [node name="NavigationRegion3D" type="NavigationRegion3D" parent="Navigation" unique_id=758303253]
 navigation_mesh = SubResource("NavigationMesh_ckfgg")
 
-[node name="NavWorldCollector" type="Node3D" parent="Navigation" unique_id=1551568897 node_paths=PackedStringArray("alifemanager", "navigation_region")]
-script = ExtResource("20_j3tre")
-alifemanager = NodePath("../../AlifeManager")
-navigation_region = NodePath("../Navigationcollector")
-species_names = PackedStringArray()
-exclude_species = PackedStringArray()
-assign_to_species = false
-grid_cell = 0.2
-ground_everywhere = false
-baked_grid = ExtResource("22_t66no")
-grid_file = "res://collector_grid_planet.res"
-metadata/_custom_type_script = "uid://cb1dy5r8oilmj"
-
-[node name="Navigationcollector" type="NavigationRegion3D" parent="Navigation" unique_id=610758120]
-navigation_mesh = SubResource("NavigationMesh_j3tre")
-
 [node name="settings" type="CanvasLayer" parent="." unique_id=260241729]
-script = ExtResource("21_eq6gs")
+script = ExtResource("22_gucog")
 
 [node name="ambiantsound" type="Node" parent="." unique_id=1723826068 node_paths=PackedStringArray("alifemanager")]
-script = ExtResource("23_fw75y")
+script = ExtResource("23_io361")
 alifemanager = NodePath("../AlifeManager")
-base_track = ExtResource("27_1vjqs")
+base_track = ExtResource("24_44778")
 tracks = {
-"BUGSHEEP": ExtResource("27_5k3le"),
-"JELLYBEE": ExtResource("26_rfq03"),
-"SPIDERCRAB": ExtResource("25_2o7sn"),
-"TREE": ExtResource("24_5k3le"),
-"tree": ExtResource("24_5k3le")
+"BUGSHEEP": ExtResource("25_8n0rx"),
+"JELLYBEE": ExtResource("26_yfn0q"),
+"SPIDERCRAB": ExtResource("27_g1yu5"),
+"TREE": ExtResource("28_64a01"),
+"tree": ExtResource("28_64a01")
 }
 full_counts = {
 "BUGSHEEP": 20,

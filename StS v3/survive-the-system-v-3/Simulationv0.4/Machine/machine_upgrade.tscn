@@ -1,0 +1,19 @@
+[gd_scene format=3 uid="uid://cfk7de8702868"]
+
+[ext_resource type="Script" uid="uid://cd4oe0lcokam1" path="res://Simulationv0.4/Machine/machine_upgrade.gd" id="1_8btit"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_v45fi"]
+albedo_color = Color(1, 0.5269061, 0.4804334, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_eg1w5"]
+material = SubResource("StandardMaterial3D_v45fi")
+size = Vector3(5, 5, 5)
+
+[node name="upgrade_machine" type="Node3D" unique_id=1054522929]
+script = ExtResource("1_8btit")
+interact_range = 4.0
+label_height = 3.0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=2078653765]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+mesh = SubResource("BoxMesh_eg1w5")

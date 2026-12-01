@@ -11,6 +11,10 @@ func init():
 	running = true
 	total_time = 0
 
+	var bar := DeliveryBar.new()              # biomass delivered, top of the screen
+	bar.goal = 10000.0
+	add_child(bar)
+	
 	if Network.is_client():
 		DrawSimulation()
 		is_ready = true

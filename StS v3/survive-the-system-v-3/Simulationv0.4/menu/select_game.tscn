@@ -1,0 +1,87 @@
+[gd_scene format=3 uid="uid://bhl101jca2mbg"]
+
+[ext_resource type="Texture2D" uid="uid://caj6e1gexlyfn" path="res://Alife/animal/PLAYER/player_cat.png" id="1_53lg5"]
+[ext_resource type="Script" uid="uid://bt5hl2apj3wku" path="res://Simulationv0.4/menu/select_game.gd" id="1_s6pmv"]
+[ext_resource type="Texture2D" uid="uid://lcpu470pvb6d" path="res://assets/Art from STS2/player_bulbi.png" id="2_s6pmv"]
+
+[node name="Select_Game" type="Control" unique_id=932177781]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_s6pmv")
+
+[node name="ColorRect" type="ColorRect" parent="." unique_id=71066750]
+layout_mode = 0
+offset_right = 1154.0
+offset_bottom = 647.0
+color = Color(0.33600003, 0.49653333, 0.56, 1)
+
+[node name="HBoxContainer" type="HBoxContainer" parent="." unique_id=33377936]
+layout_mode = 0
+offset_left = 104.0
+offset_top = 212.0
+offset_right = 1151.0
+offset_bottom = 265.0
+theme_override_constants/separation = 120
+
+[node name="incremental" type="Button" parent="HBoxContainer" unique_id=403605605]
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "Classic"
+
+[node name="Survival" type="Button" parent="HBoxContainer" unique_id=279818875]
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "Survival"
+
+[node name="Creative" type="Button" parent="HBoxContainer" unique_id=929902820]
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "Creative"
+
+[node name="Challenges" type="Button" parent="HBoxContainer" unique_id=828820535]
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+disabled = true
+text = "Challenges"
+
+[node name="Return" type="Button" parent="." unique_id=254472841]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -57.0
+offset_top = -53.0
+offset_right = 57.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_font_sizes/font_size = 32
+text = "Return"
+
+[node name="PlayerCat2" type="Sprite2D" parent="." unique_id=610479483]
+modulate = Color(0.40962783, 0.6114858, 0.8603044, 1)
+position = Vector2(407, 380)
+scale = Vector2(2, 2)
+texture = ExtResource("1_53lg5")
+
+[node name="PlayerCat" type="Sprite2D" parent="." unique_id=929539105]
+position = Vector2(166, 377)
+scale = Vector2(2, 2)
+texture = ExtResource("1_53lg5")
+
+[node name="PlayerBulbi" type="Sprite2D" parent="." unique_id=1476299325]
+modulate = Color(1, 1, 1, 0.44313726)
+position = Vector2(929, 371)
+scale = Vector2(2, 2)
+texture = ExtResource("2_s6pmv")
+
+[connection signal="pressed" from="HBoxContainer/incremental" to="." method="_on_incremental_pressed"]
+[connection signal="pressed" from="HBoxContainer/Survival" to="." method="_on_survival_pressed"]
+[connection signal="pressed" from="HBoxContainer/Creative" to="." method="_on_creative_pressed"]
+[connection signal="pressed" from="HBoxContainer/Challenges" to="." method="_on_challenges_pressed"]
+[connection signal="pressed" from="Return" to="." method="_on_return_pressed"]

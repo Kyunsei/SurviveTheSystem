@@ -99,7 +99,6 @@ alifemanager = NodePath("../AlifeManager")
 camera = NodePath("DebugCamera3D")
 planet_view = false
 show_key_hints = false
-starting_credits = 50.0
 hitbox_show_time = 0.1
 metadata/_custom_type_script = "uid://ckvt014hdkps8"
 

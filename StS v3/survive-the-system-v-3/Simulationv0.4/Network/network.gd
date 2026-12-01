@@ -161,6 +161,19 @@ func _hello(protocol: int, pname: String, scene := "") -> void:
 		_pending.append(id)                   # welcomed once our scene is ready (accept_pending)
 
 
+## Host: the total delivered (DeliveryBar) to every client.
+func sync_delivered() -> void:
+	if is_host():
+		for peer in players.keys():
+			if peer != 1:
+				_delivered.rpc_id(peer, SceneMemory.delivered)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _delivered(v: float) -> void:
+	SceneMemory.delivered = v
+
+
 ## Host, called by NetSession every frame once its world is ready: welcome the players
 ## who said hello (new ones, or everyone again after a scene change) and spawn their agents.
 func accept_pending() -> void:
@@ -170,6 +183,7 @@ func accept_pending() -> void:
 		if not players.has(id):
 			continue                          # left meanwhile
 		_welcome.rpc_id(id, session.scene_path())
+		_delivered.rpc_id(id, SceneMemory.delivered)   # the delivery bar
 		session.host_player_joined(id)        # spawns its agent, then calls assign()
 	_pending.clear()
 

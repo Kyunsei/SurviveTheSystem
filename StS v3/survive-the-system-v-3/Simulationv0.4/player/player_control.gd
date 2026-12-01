@@ -74,7 +74,7 @@ signal agent_dashed(species, index: int)
 
 @export_group("Credits")
 ## Each player's wallet starts with this (Wallet: credits per player, kept by the host).
-@export var starting_credits := 4000.0
+@export var starting_credits := 0.0
 ## Credits counter on screen (top right, under the Settings button) while you play an agent.
 @export var show_credits := true
 ## Its distance from the top of the screen (pixels): room for the Settings button above it.
@@ -1404,7 +1404,7 @@ func _update_status() -> void:
 		lines.append("Carrying %s #%d   ·   %s  drop   ·   hold %s  eat   ·   %s  throw" % [
 				held_species.species_name, held_index,
 				_key("Drop"), _key("eat"), _key("throw")])
-	if target_machine != null:
+	if target_machine != null and SettingsPanel.debug_mode:   # debug only (the machine has its own label)
 		var action: String
 		if target_machine.has_method("use_label"):
 			action = target_machine.use_label(held_species != null)   # its own word

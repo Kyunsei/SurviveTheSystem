@@ -3,9 +3,9 @@
 [ext_resource type="Script" uid="uid://deprlodirqr67" path="res://Simulationv0.4/Machine/view_follow.gd" id="1_5tkjq"]
 [ext_resource type="Texture2D" uid="uid://ngicelgbn2di" path="res://assets/assets kyun/spaceship_texture1.png" id="1_sd7p2"]
 [ext_resource type="Material" uid="uid://b8f7aa5k2jk3w" path="res://World/spaceship/glass.tres" id="2_ugwbu"]
-[ext_resource type="Script" uid="uid://bv00h7u1xtx16" path="res://Simulationv0.4/Machine/label_3d_input.gd" id="4_efb1q"]
+[ext_resource type="Script" path="res://Simulationv0.4/Machine/label_3d_input.gd" id="4_efb1q"]
 [ext_resource type="PackedScene" uid="uid://bcgucsk1xjnrv" path="res://Simulationv0.4/Machine/machine_shop.tscn" id="5_5tkjq"]
-[ext_resource type="Script" uid="uid://uf8c3cna17u1" path="res://Simulationv0.4/Object/shopItem.gd" id="6_1fbfh"]
+[ext_resource type="Script" path="res://Simulationv0.4/Object/shopItem.gd" id="6_1fbfh"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cfhjn"]
 
@@ -670,7 +670,6 @@ Mouse: Camera
 {attack} : attack and use object
 
 "
-metadata/_custom_type_script = "uid://bv00h7u1xtx16"
 
 [node name="KeyHintLabel2" type="Label3D" parent="MeshInstance3D" unique_id=1055712801]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7101507, 0.44960308, 0.259717)
@@ -684,7 +683,6 @@ L: settings
 F2: Network
 F3: show performances
 F4: give 100 gold"
-metadata/_custom_type_script = "uid://bv00h7u1xtx16"
 
 [node name="Label3D3" type="Label3D" parent="." unique_id=1375069877]
 transform = Transform3D(-4.371139e-08, 0, -1, -0.4204975, 0.9072937, 1.8380529e-08, 0.9072937, 0.4204975, -3.9659067e-08, 5.408509, 3.2647033, 8.0339575)

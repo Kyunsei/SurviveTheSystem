@@ -10,12 +10,14 @@
 [ext_resource type="Texture2D" uid="uid://ohxtmwp66oew" path="res://assets/assets kyun/ground_texture128.png" id="3_td04e"]
 [ext_resource type="Texture2D" uid="uid://dtlvyieaet2kt" path="res://assets/assets kyun/texture_metal_1.png" id="5_pd00e"]
 [ext_resource type="PackedScene" uid="uid://dpnjd2pbf0wlc" path="res://Simulationv0.4/Machine/computer_settings.tscn" id="5_u5peu"]
-[ext_resource type="Script" uid="uid://bv00h7u1xtx16" path="res://Simulationv0.4/Machine/label_3d_input.gd" id="6_2s78a"]
+[ext_resource type="Script" path="res://Simulationv0.4/Machine/label_3d_input.gd" id="6_2s78a"]
 [ext_resource type="PackedScene" uid="uid://cdjuqmgccjjrk" path="res://Simulationv0.4/Machine/bank.tscn" id="6_44ftw"]
+[ext_resource type="PackedScene" uid="uid://0g1d855tsyda" path="res://Simulationv0.4/Machine/money_button.tscn" id="7_2m8pe"]
 [ext_resource type="PackedScene" uid="uid://bmw4qi7a5k3wp" path="res://Simulationv0.4/Machine/network_settings.tscn" id="7_uxnku"]
+[ext_resource type="PackedScene" uid="uid://cfk7de8702868" path="res://Simulationv0.4/Machine/machine_upgrade.tscn" id="8_06ssj"]
 [ext_resource type="Texture2D" uid="uid://belb5ipraimac" path="res://assets/assets kyun/grass_texture128.png" id="10_bv4gs"]
 [ext_resource type="Texture2D" uid="uid://d3riehjuhvo1r" path="res://assets/assets kyun/Bones_texture2.png" id="11_8wq6k"]
-[ext_resource type="Script" uid="uid://uf8c3cna17u1" path="res://Simulationv0.4/Object/shopItem.gd" id="15_8wq6k"]
+[ext_resource type="Script" path="res://Simulationv0.4/Object/shopItem.gd" id="15_8wq6k"]
 [ext_resource type="Texture2D" uid="uid://dy5s3d7ociiy1" path="res://Simulationv0.4/world/cat_station/space4.png" id="17_8wq6k"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_g61i6"]
@@ -351,6 +353,24 @@ follow_view = false
 follow_tilt = false
 interact_range = 8.0
 
+[node name="money_button" parent="collector" unique_id=1013579928 node_paths=PackedStringArray("collector") instance=ExtResource("7_2m8pe")]
+transform = Transform3D(0.05604805, 0, 0.99842805, 0, 1, 0, -0.99842805, 0, 0.05604805, 5.174507, 0, -6.2313995)
+collector = NodePath("..")
+credits_per_unit = 0.1
+require_full = false
+coin_radius = 5.0
+follow_view = false
+ride_enabled = false
+follow_tilt = false
+
+[node name="upgrade_machine" parent="collector" unique_id=1054522929 node_paths=PackedStringArray("collector") instance=ExtResource("8_06ssj")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33.653816, -1.1183338, -16.930527)
+collector = NodePath("..")
+capacity_max_level = 100
+follow_view = false
+ride_enabled = false
+follow_tilt = false
+
 [node name="parkourpart" type="Node3D" parent="." unique_id=934275912]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -39.51311, 10.937981, 0)
 
@@ -372,7 +392,6 @@ script = ExtResource("6_2s78a")
 template = "Press {jump} to JUMP
 Press {sprint} to RUN
 Press {dash} to DASH"
-metadata/_custom_type_script = "uid://bv00h7u1xtx16"
 
 [node name="MeshInstance3D3" type="MeshInstance3D" parent="parkourpart" unique_id=2054248285 groups=["navmesh_source"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 102.44729, 25.592407, 84.532715)
@@ -430,7 +449,6 @@ Press {throw} to throw it
 
 You can bring the sample to the collector with {Action}
 "
-metadata/_custom_type_script = "uid://bv00h7u1xtx16"
 
 [node name="Fabricatorpart" type="Node3D" parent="." unique_id=1023558623]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -40.515553)
@@ -440,7 +458,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 112.45327, 29.197865, 100.912
 follow_view = false
 follow_tilt = false
 
-[node name="Computer_Settings" parent="Fabricatorpart" unique_id=1054522929 groups=["navmesh_source"] instance=ExtResource("5_u5peu")]
+[node name="Computer_Settings" parent="Fabricatorpart" unique_id=1328788125 groups=["navmesh_source"] instance=ExtResource("5_u5peu")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 128.6002, 29.671099, 115.656265)
 follow_view = false
 follow_tilt = false
@@ -464,7 +482,6 @@ Mouse: Camera
 {attack} : attack and use object
 
 "
-metadata/_custom_type_script = "uid://bv00h7u1xtx16"
 
 [node name="machine_shop" parent="Fabricatorpart" unique_id=1575499750 groups=["navmesh_source"] instance=ExtResource("3_fyipi")]
 transform = Transform3D(-0.44267818, 0, -0.8966806, 0, 1, 0, 0.8966806, 0, -0.44267818, 103.59693, 29.660946, 97.840454)

@@ -17,7 +17,6 @@ var _loading: LoadingScreen = null
 
 
 func init():
-	print("init here?wWD")
 	world.init()
 	alifemanager.init()
 	running = true
