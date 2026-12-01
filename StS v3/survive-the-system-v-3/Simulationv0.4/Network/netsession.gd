@@ -969,6 +969,24 @@ func _follow_own() -> void:
 	controller.start_remote_view(alifemanager.species_array[_own_species], e["l"])
 
 
+## Client: the host's hit / shake effect on its agent i of species s: on our mirror of it
+## (none if it isn't around us).
+func client_fx(kind: int, s: int, i: int, amount: float) -> void:
+	if s < 0 or s >= _maps.size():
+		return
+	var e = _maps[s].get(i)
+	if e == null:
+		return
+	var sp = alifemanager.species_array[s]
+	var l: int = e["l"]
+	if l >= sp.entity_count or sp.active_alife_array[l] == 0:
+		return
+	if kind == Network.FX_SHAKE:
+		sp.shake(l)
+	elif kind == Network.FX_HIT:
+		DamageEffects.hit(sp, l, amount)
+
+
 ## 0..1: how far we are between the previous snapshot and the last one.
 func _blend() -> float:
 	return clampf((_now() - _arrival) / maxf(_interval, 0.001), 0.0, 1.0)
@@ -1005,12 +1023,23 @@ func _client_interpolate(delta: float) -> void:
 				_visual_offset *= exp(-correction_rate * delta)
 				sp.position_array[l] = WorldWrap.wrap_into(_pred_pos + _visual_offset)
 				sp.current_velocity[l] = _pred_vel
+				_keep_facing(sp, l, _pred_vel)
 				continue
 			var a: Vector3 = e["prev"]
 			var b: Vector3 = e["next"]
 			sp.position_array[l] = _lerp_wrap(a, b, t)
 			sp.current_velocity[l] = (b - a) * inv   # facing / animation
+			_keep_facing(sp, l, sp.current_velocity[l])
 	_flush()
+
+
+## A mirror's last direction faced, from its movement (kept when it stops). The host's
+## `facing` isn't in the snapshots: without it a carried item (carry_position) would jump
+## to the default side as soon as its carrier stands still.
+func _keep_facing(sp, l: int, v: Vector3) -> void:
+	v.y = 0.0
+	if v.length_squared() > 0.01 and l < sp.facing.size():
+		sp.facing[l] = v.normalized()
 
 
 ## Offsets, contact grid and the renderer, as the simulation does after a tick.

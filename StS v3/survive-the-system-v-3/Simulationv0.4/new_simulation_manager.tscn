@@ -21,6 +21,12 @@
 [ext_resource type="PackedScene" uid="uid://np3kssy27l53" path="res://Simulationv0.4/Machine/machine_collector.tscn" id="13_8rlw2"]
 [ext_resource type="PackedScene" uid="uid://bcgucsk1xjnrv" path="res://Simulationv0.4/Machine/machine_shop.tscn" id="14_rqu2l"]
 [ext_resource type="Script" uid="uid://cl7etd8s32kjr" path="res://Simulationv0.4/Network/netsession.gd" id="21_1bjow"]
+[ext_resource type="Script" uid="uid://cgatnf7j5s7cu" path="res://Simulationv0.4/world/ambiantsound.gd" id="22_nv2jh"]
+[ext_resource type="AudioStream" uid="uid://w5t472uxepbd" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_03Trees.wav" id="23_h6det"]
+[ext_resource type="AudioStream" uid="uid://dkrfsi8r8f2aj" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_04Spider.wav" id="24_pqu6x"]
+[ext_resource type="AudioStream" uid="uid://btywbeiwsbmve" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_05JellyBees.wav" id="25_ejmsc"]
+[ext_resource type="AudioStream" uid="uid://cqo7km3joeoe5" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_02Sheep.wav" id="26_kb2wh"]
+[ext_resource type="AudioStream" uid="uid://cdwjs0s7bu1sg" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_06Atmos.wav" id="27_os54v"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_bk4o6"]
 render_priority = 0
@@ -238,5 +244,27 @@ alifemanager = NodePath("../AlifeManager")
 sim_manager = NodePath("..")
 controller = NodePath("../Control/PlayerControl")
 metadata/_custom_type_script = "uid://cl7etd8s32kjr"
+
+[node name="ambiantsound" type="Node" parent="." unique_id=748409570 node_paths=PackedStringArray("alifemanager")]
+script = ExtResource("22_nv2jh")
+alifemanager = NodePath("../AlifeManager")
+base_track = ExtResource("27_os54v")
+tracks = {
+"BUGSHEEP": ExtResource("26_kb2wh"),
+"JELLYBEE": ExtResource("25_ejmsc"),
+"SPIDERCRAB": ExtResource("24_pqu6x"),
+"TREE": ExtResource("23_h6det"),
+"tree": ExtResource("23_h6det")
+}
+full_counts = {
+"BUGSHEEP": 100,
+"JELLYBEE": 40,
+"SPIDERCRAB": 4,
+"TREE": "",
+"tree": 500
+}
+bus = "Master"
+fade_time = 1.0
+count_every = 0.2
 
 [connection signal="pressed" from="Control/Button" to="Control/PlayerControl" method="_on_button_pressed"]

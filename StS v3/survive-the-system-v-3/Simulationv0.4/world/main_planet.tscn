@@ -22,6 +22,12 @@
 [ext_resource type="PackedScene" uid="uid://bu7tn4cxtpkt6" path="res://Simulationv0.4/Machine/new_ship.tscn" id="21_t66no"]
 [ext_resource type="PackedScene" uid="uid://fhyxgh24pgus" path="res://Simulationv0.4/Machine/start_button.tscn" id="22_24cqq"]
 [ext_resource type="Resource" uid="uid://bkxibycfi7gx0" path="res://collector_grid_planet.res" id="22_t66no"]
+[ext_resource type="Script" uid="uid://cgatnf7j5s7cu" path="res://Simulationv0.4/world/ambiantsound.gd" id="23_fw75y"]
+[ext_resource type="AudioStream" uid="uid://w5t472uxepbd" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_03Trees.wav" id="24_5k3le"]
+[ext_resource type="AudioStream" uid="uid://dkrfsi8r8f2aj" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_04Spider.wav" id="25_2o7sn"]
+[ext_resource type="AudioStream" uid="uid://btywbeiwsbmve" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_05JellyBees.wav" id="26_rfq03"]
+[ext_resource type="AudioStream" uid="uid://cdwjs0s7bu1sg" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_06Atmos.wav" id="27_1vjqs"]
+[ext_resource type="AudioStream" uid="uid://cqo7km3joeoe5" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_02Sheep.wav" id="27_5k3le"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_bk4o6"]
 render_priority = 0
@@ -128,6 +134,7 @@ script = ExtResource("11_hqt0q")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 134.66638, 25.523731, 120)
 factor = 1.0
 ride_on = NodePath("../new_ship")
+anchor_transition = 0.0
 bend_agents = true
 bend_agents_above = 5.0
 interact_range = 8.0
@@ -136,7 +143,9 @@ interact_range = 8.0
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 116.143, 0.75117064, 120.122)
 tp_pos = Vector3(120, 27, 120)
 new_ground = 41.0
+ride_enabled = false
 outside_anchor = 1
+anchor_transition = 0.0
 
 [node name="new_ship" parent="ArtefactManager" unique_id=761211231 instance=ExtResource("21_t66no")]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 120, 25, 120)
@@ -227,3 +236,25 @@ navigation_mesh = SubResource("NavigationMesh_j3tre")
 
 [node name="settings" type="CanvasLayer" parent="." unique_id=260241729]
 script = ExtResource("21_eq6gs")
+
+[node name="ambiantsound" type="Node" parent="." unique_id=1723826068 node_paths=PackedStringArray("alifemanager")]
+script = ExtResource("23_fw75y")
+alifemanager = NodePath("../AlifeManager")
+base_track = ExtResource("27_1vjqs")
+tracks = {
+"BUGSHEEP": ExtResource("27_5k3le"),
+"JELLYBEE": ExtResource("26_rfq03"),
+"SPIDERCRAB": ExtResource("25_2o7sn"),
+"TREE": ExtResource("24_5k3le"),
+"tree": ExtResource("24_5k3le")
+}
+full_counts = {
+"BUGSHEEP": 20,
+"JELLYBEE": 40,
+"SPIDERCRAB": 4,
+"TREE": "",
+"tree": 500
+}
+bus = "Master"
+fade_time = 1.0
+count_every = 0.2

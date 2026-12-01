@@ -318,6 +318,27 @@ func close_remote_dialogue(peer_id: int) -> void:
 		_close_dialogue.rpc_id(peer_id)
 
 
+## Host: a hit / shake effect on agent i of species s (host index), shown on every client
+## (the effects are only visuals: the host already changed the health).
+##   kind FX_SHAKE  the sprite shakes (blocked hit, interacted tree...)
+##   kind FX_HIT    red flash + damage number (amount)
+const FX_SHAKE := 0
+const FX_HIT := 1
+
+func send_fx(kind: int, s: int, i: int, amount := 0.0) -> void:
+	if not is_host():
+		return
+	for peer in players.keys():
+		if peer != 1:
+			_fx.rpc_id(peer, kind, s, i, amount)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered", 2)
+func _fx(kind: int, s: int, i: int, amount: float) -> void:
+	if session != null:
+		session.client_fx(kind, s, i, amount)
+
+
 ## Host: sends a snapshot to one client.
 func send_snapshot(peer_id: int, bytes: PackedByteArray) -> void:
 	if is_host() and peer_id != 1:

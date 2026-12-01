@@ -1308,6 +1308,7 @@ var _shake_tweens: Array = [null, null, null, null, null, null, null, null]
 ## Agent i sways for shake_time. Shaken again: starts over. 8 at a time per species
 ## (more: the weakest one stops).
 func shake(i: int) -> void:
+	Network.send_fx(Network.FX_SHAKE, species_id, i)   # host: the clients see it too
 	if renderer3D == null or not (renderer3D.material_override is ShaderMaterial):
 		return
 	var slot := _shake_ids.find(i)

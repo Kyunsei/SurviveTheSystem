@@ -84,8 +84,11 @@ static func hit(sp, i: int, amount := 0.0) -> void:
 # --- Internals -------------------------------------------------------------------
 
 func _hit(sp, i: int, amount: float) -> void:
+
 	if sp == null or i < 0:
 		return
+	Network.send_fx(Network.FX_HIT, sp.species_id, i, amount)   # host: clients see it too
+
 	var fx := _get_fx(sp)
 	if debug:
 		print("DamageEffects: %s #%d  -%.2f  %s" % [sp.species_name, i, amount,
@@ -113,7 +116,6 @@ func _hit(sp, i: int, amount: float) -> void:
 	fx.mat.set_shader_parameter("hit_strength", fx.strength)
 	fx.mat.set_shader_parameter("hit_now", _now)
 	fx.mat.set_shader_parameter("hit_active", true)
-
 	if show_numbers and amount > 0.0:
 		_add_number(sp, i, amount)
 
