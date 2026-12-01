@@ -39,6 +39,34 @@ size = Vector3(0.3, 0.01, 0.3)
 
 [node name="start_button" type="Node3D" unique_id=1408444992]
 script = ExtResource("1_bkja4")
+next_scene = null
+ship_zone_size = null
+ship_zone_center = null
+ship_zone_height = null
+prompt_text = null
+message_time = null
+popup_font_size = null
+follow_view = null
+ride_enabled = null
+follow_tilt = null
+tilt_scale = null
+flat_zone_size = null
+flat_zone_center = null
+flat_zone_margin = null
+outside_anchor = null
+anchor_transition = null
+show_flat_zone = null
+bend_agents = null
+bend_agents_above = null
+machine_name = null
+energy = null
+max_energy = null
+consumption = null
+energy_per_biomass = null
+start_running = null
+interact_range = null
+label_height = null
+net_sync_interval = null
 
 [node name="StartShip_model" type="MeshInstance3D" parent="." unique_id=1662731851]
 mesh = SubResource("BoxMesh_bkja4")

@@ -23,6 +23,12 @@ class_name LaunchButton
 ## Optional: empty = found in the scene. (The players' pilots are found through it: the
 ## PilotSystem is made at runtime, there is nothing to link.)
 @export var alifemanager: AlifeManager
+## CARGO: what is in the ship when it leaves (items, animals... not the players, not the
+## collector) goes with it: removed from this world, put back at the same place in the
+## ship of the next scene (by that scene's LaunchButton, once its world is ready).
+@export var carry_cargo := true
+## Species never taken along (e.g. "GRASS" growing on the deck).
+@export var cargo_ignore: Array[String] = ["GRASS"]
 ## Shown above it while you stand next to it. %s = the Action key.
 @export var prompt_text := "Press %s to travel"
 ## How long the "not in the ship" popup stays (seconds).
@@ -39,6 +45,10 @@ var _highlighted := false
 var _message := ""
 var _message_left := 0.0
 var _zone := AABB()
+var _last_at := Vector3.ZERO
+var _unload_wait := false
+var _wait_time := 0.0
+var _wait_said := false                     # cargo to put in this ship once the world is ready
 
 
 func _ready() -> void:
@@ -52,6 +62,13 @@ func _ready() -> void:
 	_build_label()
 	_build_popup()
 	_update_label()
+	# Cargo from the last scene: unloaded here (whatever carry_cargo says: that's for leaving)
+	_unload_wait = not SceneMemory.cargo.is_empty()
+	print("%s ready in %s: cargo in memory %d" % [machine_name, get_tree().current_scene.scene_file_path
+			if get_tree().current_scene else "?", SceneMemory.cargo.size()])
+	if _unload_wait:
+		print("%s: %d cargo agents waiting to be unloaded" % [machine_name, SceneMemory.cargo.size()])
+		_wait_and_unload()
 
 
 # --- Called by the player controller ------------------------------------------------
@@ -66,6 +83,8 @@ func interact(_agent_species, _agent_index: int, _held_species, _held_index: int
 		_say(missing)
 		return false
 	_leaving = true
+	if carry_cargo:
+		_load_cargo()                             # before the scene is saved (it skips them)
 	var net := get_node_or_null("/root/Network")
 	if net != null:
 		net.change_scene(next_scene)
@@ -247,6 +266,7 @@ func _key(action: String) -> String:
 func _process(delta: float) -> void:
 	if follow_view:
 		_follow_view()
+
 	if _message_left > 0.0:
 		_message_left -= delta
 		_popup.modulate.a = clampf(_message_left / 0.5, 0.0, 1.0)   # fades out at the end
@@ -254,3 +274,145 @@ func _process(delta: float) -> void:
 			_message = ""
 			_popup_layer.visible = false
 			_update_label()
+
+
+# --- Cargo: what travels in the ship ------------------------------------------------------
+
+## Per-agent arrays NOT copied with the cargo: places, links to other agents, scratch.
+const _CARGO_SKIP := ["position_array", "active_alife_array", "holding", "held_by", "pilot_id",
+		"current_grid_id", "current_sungrid_id", "floor_y", "parent_id", "color_packed",
+		"current_velocity", "new_velocity", "last_health",
+		# not per agent (only the same length by chance)
+		"free_indices", "growth_cost", "food_sp_id", "danger_sp_id", "friend_sp_id"]
+
+
+## Leaving: every agent in the ship -> SceneMemory.cargo (its place in the ship, its values).
+## They're left out of this world when it's saved (SceneMemory skips them).
+func _load_cargo() -> void:
+	var am := alifemanager if alifemanager != null else _find_am(get_tree().root)
+	if am == null or ship == null:
+		return
+	if am.tick_running():
+		am.wait_simulation()
+	SceneMemory.cargo.clear()
+	SceneMemory.cargo_from = get_tree().current_scene.scene_file_path
+	var inv := ship.global_transform.affine_inverse()
+	var sp0 := ship.global_position
+	var ws := WorldWrap.size
+	for sp in am.species_array:
+		if sp.species_name in am.transient_species or sp.species_name in cargo_ignore:
+			continue
+		var arrays := _cargo_arrays(sp)
+		for i in sp.entity_count:
+			var st: int = sp.active_alife_array[i]
+			if st != AlifeManager.ACTIVE and st != AlifeManager.HELD:
+				continue                          # pool, hanging fruit, flying...
+			if i < sp.pilot_id.size() and sp.pilot_id[i] >= 0:
+				continue                          # a player: travels on its own
+			if sp.has_method("can_be_carried") and not sp.can_be_carried(i):
+				continue                          # rooted (a grown tree, a bush)
+			var p: Vector3 = sp.position_array[i]
+			if st == AlifeManager.HELD and i < sp.held_by.size() and sp.held_by[i] != -1:
+				var c := am.split_cid(sp.held_by[i])   # carried: where its carrier stands
+				p = c[0].position_array[c[1]]
+			if not _in_ship(p):
+				continue
+			var d := p - sp0
+			if WorldWrap.mask.x > 0.0: d.x -= ws.x * roundf(d.x / ws.x)
+			if WorldWrap.mask.z > 0.0: d.z -= ws.z * roundf(d.z / ws.z)
+			var values := {}
+			for name in arrays:
+				values[name] = sp.get(name)[i]
+			SceneMemory.cargo.append({"species": sp.species_name, "index": i,
+					"local": inv * (sp0 + d), "values": values})
+	var names := {}
+	for c in SceneMemory.cargo:
+		names[c["species"]] = names.get(c["species"], 0) + 1
+	print("%s: cargo loaded in %s (zone %s): %s" % [machine_name, ship.name, _zone, names])
+
+
+## The per-agent packed arrays of sp worth carrying over (energy, health, life, size,
+## biomass, color, and the species' own: a vacuum's tank, a coin's value...).
+func _cargo_arrays(sp) -> Array:
+	var out := []
+	for pr in sp.get_property_list():
+		if pr.usage & PROPERTY_USAGE_SCRIPT_VARIABLE == 0:
+			continue
+		var n: String = pr.name
+		if n in _CARGO_SKIP or n.begins_with("_") or n.begins_with("FIELD") \
+				or n.begins_with("pending") or n == "SCENT":
+			continue
+		var v = sp.get(n)
+		if (v is PackedFloat32Array or v is PackedFloat64Array or v is PackedInt32Array \
+				or v is PackedColorArray or v is PackedVector3Array or v is PackedByteArray) \
+				and v.size() == sp.entity_count and v.size() > 0:
+			out.append(n)
+	return out
+
+
+## New scene: once its world is ready (generated or restored, no tick running), the
+## cargo is put in this ship, at the same places. Host / solo (clients get it from the host).
+## Every frame until it's done. Driven by the SceneTree's frames, not this node's _process
+## (a machine's processing may be off, e.g. while the ship places it).
+func _wait_and_unload() -> void:
+	while _unload_wait and is_inside_tree():
+		_try_unload()
+		if not _unload_wait:
+			return
+		await get_tree().process_frame
+
+
+func _try_unload() -> void:
+	if Network.is_client() or SceneMemory.cargo.is_empty():
+		_unload_wait = false
+		return
+	if ship == null:
+		push_warning("%s: cargo waiting, but no `ship` set on this LaunchButton" % machine_name)
+		_unload_wait = false                      # kept in SceneMemory.cargo for another ship
+		return
+	var am := alifemanager if alifemanager != null else _find_am(get_tree().root)
+	if am == null or not am.world_generated or am.tick_running():
+		_wait_time += get_process_delta_time()
+		if _wait_time > 5.0 and not _wait_said:
+			_wait_said = true
+			push_warning("%s: cargo still waiting (AlifeManager %s, world generated %s, tick running %s)" % [
+					machine_name, am != null, am != null and am.world_generated,
+					am != null and am.tick_running()])
+		return
+	_unload_wait = false
+	var xf := ship.global_transform
+	var made := 0
+	for c in SceneMemory.cargo:
+		var sp = am.codex.species.get(c["species"])
+		if sp == null:
+			continue
+		var at: Vector3 = am.keep_in_world(xf * (c["local"] as Vector3))
+		# On the floor there (the deck), like the shop: the species' height grid, else the
+		# walk area. Neither: kept at its height in the ship (not dropped to the ground,
+		# which is under the deck)
+		var hg = sp.get("height_grid") if "height_grid" in sp else null
+		if hg == null and am.walk_grid != null and am.walk_species.has(sp):
+			hg = am.walk_grid
+		if hg != null:
+			var fl: float = hg.floor_at(at.x, at.z, at.y + 1.0)
+			if not is_nan(fl):
+				at.y = fl
+		var j: int = sp.free_indices[sp.free_indices.size() - 1] if sp.free_indices.size() > 0 \
+				else sp.entity_count
+		var before: int = sp.active_entity_count
+		var vals: Dictionary = c["values"]
+		sp.Build_New_Life(at, vals.get("current_energy_array", sp.seed_energy))
+		if sp.active_entity_count == before:
+			continue                              # world full
+		for name in vals:
+			var arr = sp.get(name)
+			if arr != null and j < arr.size():
+				arr[j] = vals[name]
+				sp.set(name, arr)
+		if "floor_y" in sp and j < sp.floor_y.size():
+			sp.floor_y[j] = at.y
+		made += 1
+		_last_at = at
+	SceneMemory.cargo.clear()
+	print("%s: %d cargo agents unloaded in %s at %s (last one at %s)" % [machine_name, made,
+			ship.name, ship.global_position, _last_at])

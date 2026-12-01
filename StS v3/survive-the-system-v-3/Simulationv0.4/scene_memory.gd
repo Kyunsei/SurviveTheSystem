@@ -19,6 +19,9 @@ static var players := {}                      # peer -> {species, energy, health
 static var collector := {}                    # Collector.save_state()
 static var _saved_root := 0                   # instance id of the scene already saved (once)
 static var last_scene := ""                   # the scene the game was in (Continue)
+## What the ship carries to the next scene (LaunchButton): [{species, index, local, values}]
+static var cargo: Array = []
+static var cargo_from := ""                   # the scene it was taken from (left out of its save)
 
 const SAVE_PATH := "user://save.dat"
 const SAVE_VERSION := 1
@@ -31,6 +34,7 @@ static func before_leave(tree: SceneTree, next_scene := "") -> void:
 		save_scene(tree.current_scene)
 	if next_scene != "":
 		last_scene = next_scene                   # Continue goes where we're going
+	print("SceneMemory: leaving for %s with %d cargo agents" % [next_scene, cargo.size()])
 	write_disk()
 
 
@@ -71,6 +75,10 @@ static func save_scene(root: Node) -> void:
 					"biomass": sp.current_biomass[i],
 				}
 				skip.append([sp.species_name, i])
+		if cargo_from == root.scene_file_path:
+			for c in cargo:                       # loaded in the ship: gone from this world
+				skip.append([c["species"], c["index"]])
+			cargo_from = ""
 		_saved_root = root.get_instance_id()
 		last_scene = root.scene_file_path
 		worlds[root.scene_file_path] = am.save_state(skip)
@@ -113,6 +121,7 @@ static func write_disk() -> void:
 		"bank": Wallet.get_bank(1),
 		"collector": collector,
 		"last_scene": last_scene,
+		"cargo": cargo,
 	}
 	var f := FileAccess.open_compressed(SAVE_PATH, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if f == null:
@@ -142,6 +151,7 @@ static func load_disk() -> void:
 		players[1] = d["player"]
 	collector = d.get("collector", {})
 	last_scene = d.get("last_scene", "")
+	cargo = d.get("cargo", [])
 	Wallet.set_credits(1, d.get("credits", Wallet.starting_credits))
 	Wallet.set_bank(1, d.get("bank", 0.0))
 	print("SceneMemory: loaded from disk (%d worlds, last scene %s)" % [worlds.size(), last_scene])
@@ -152,8 +162,7 @@ static func save_and_write(tree: SceneTree) -> void:
 	if _is_client(tree):
 		return
 	if tree.current_scene != null:
-		save_scene(tree.current_scene)
-		last_scene = tree.current_scene.scene_file_path
+		save_scene(tree.current_scene)            # (sets last_scene if it has a world)
 	write_disk()
 
 
@@ -172,6 +181,7 @@ static func reset(tree: SceneTree, reload := true) -> void:
 	players.clear()
 	collector = {}
 	last_scene = ""
+	cargo.clear()
 	Wallet._by_peer.clear()
 	Wallet._bank_by_peer.clear()
 	if FileAccess.file_exists(SAVE_PATH):
