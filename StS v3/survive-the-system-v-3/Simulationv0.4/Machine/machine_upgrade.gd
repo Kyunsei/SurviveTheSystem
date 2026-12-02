@@ -51,6 +51,7 @@ func _ready() -> void:
 
 func interact(agent_species, agent_index: int, _held_species, _held_index: int) -> bool:
 	var peer := _peer_of(agent_species, agent_index)
+	print("%s: Action from peer %d" % [machine_name, peer])
 	if peer != multiplayer.get_unique_id():
 		_remote_customers[peer] = [agent_species, agent_index]
 		_remote_open.rpc_id(peer, Wallet.get_credits(peer))
@@ -149,6 +150,8 @@ func _peer_of(sp, i: int) -> int:
 func _remote_open(c: float) -> void:
 	Wallet.receive(c)
 	var p := _find_player()
+	print("%s: the host opens our menu (player found %s, controlling %s)" % [machine_name,
+			p != null, p != null and p.is_controlling()])
 	if p == null or not p.is_controlling():
 		return
 	if _menu.visible:

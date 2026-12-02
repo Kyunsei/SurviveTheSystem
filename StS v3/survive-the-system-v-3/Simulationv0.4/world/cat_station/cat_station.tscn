@@ -365,19 +365,6 @@ follow_view = false
 ride_enabled = false
 follow_tilt = false
 
-[node name="upgrade_machine" parent="collector" unique_id=1054522929 node_paths=PackedStringArray("collector") instance=ExtResource("8_06ssj")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33.653816, -0.71972466, -16.930527)
-collector = NodePath("..")
-capacity_mult = 2.0
-capacity_price = 50
-value_step = 0.5
-value_price = 100
-value_max_level = 5
-price_growth = 1.5
-follow_view = false
-ride_enabled = false
-follow_tilt = false
-
 [node name="parkourpart" type="Node3D" parent="." unique_id=934275912]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -39.51311, 10.937981, 0)
 
@@ -497,6 +484,18 @@ follow_tilt = false
 
 [node name="network" parent="Fabricatorpart" unique_id=577134344 groups=["navmesh_source"] instance=ExtResource("7_uxnku")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 114.88423, 29.663713, 115.77734)
+follow_tilt = false
+
+[node name="upgrade_machine" parent="Fabricatorpart" unique_id=1054522929 node_paths=PackedStringArray("collector") instance=ExtResource("8_06ssj")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 114.352104, 29.660156, 107.18918)
+collector = NodePath("../../collector")
+capacity_price = 50
+value_step = 0.5
+value_price = 100
+value_max_level = 5
+price_growth = 1.5
+follow_view = false
+ride_enabled = false
 follow_tilt = false
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1771770310 groups=["navmesh_source"]]

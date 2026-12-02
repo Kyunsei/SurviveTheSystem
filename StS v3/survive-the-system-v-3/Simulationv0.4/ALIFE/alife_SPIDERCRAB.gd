@@ -507,7 +507,6 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 
 	#--------maintain cost (simulated time)
 		_energy += -1.0 * step
-		print(_energy)
 
 	#--------DEATH
 		if _energy < 0 :
@@ -689,7 +688,6 @@ func _eat_corpse(id: int, offs: PackedInt32Array) -> float:
 		return 0.0
 	var gained: float = maxf(sp_o.current_biomass[local], 0.0)
 	sp_o.current_biomass[local] = 0                # eaten: its species removes it
-	print(gained)
 	return gained
 
 

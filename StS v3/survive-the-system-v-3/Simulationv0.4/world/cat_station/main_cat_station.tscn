@@ -167,12 +167,12 @@ metadata/_custom_type_script = "uid://o4eblhgpwess"
 [node name="spawner" type="Node3D" parent="SPAWNERS" unique_id=14306424 node_paths=PackedStringArray("alifemanager", "sim_manager")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.99999994, 132.03618, 52.62135, 175.18091)
 script = ExtResource("10_5ksak")
+alifemanager = NodePath("../../AlifeManager")
+sim_manager = NodePath("../..")
 species_name = "CATTLE"
 count = 20
 energy = 100.0
 interval = 100
-alifemanager = NodePath("../../AlifeManager")
-sim_manager = NodePath("../..")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="SPAWNERS/spawner" unique_id=1940734974]
 visible = false
@@ -181,11 +181,11 @@ mesh = SubResource("CylinderMesh_6fiqk")
 [node name="spawner2" type="Node3D" parent="SPAWNERS" unique_id=984256110 node_paths=PackedStringArray("alifemanager", "sim_manager")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.99999994, 132.05379, 53.18952, 106.530266)
 script = ExtResource("10_5ksak")
+alifemanager = NodePath("../../AlifeManager")
+sim_manager = NodePath("../..")
 species_name = "CAT_RATION"
 energy = 100.0
 interval = 100
-alifemanager = NodePath("../../AlifeManager")
-sim_manager = NodePath("../..")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="SPAWNERS/spawner2" unique_id=231187243]
 visible = false
@@ -219,6 +219,7 @@ alifemanager = NodePath("../AlifeManager")
 sim_manager = NodePath("..")
 controller = NodePath("../PlayerController")
 spawn_point = NodePath("../SPAWNERS/playerspot")
+interest_radius = 200.0
 metadata/_custom_type_script = "uid://cl7etd8s32kjr"
 
 [node name="settings" type="CanvasLayer" parent="." unique_id=112622130]

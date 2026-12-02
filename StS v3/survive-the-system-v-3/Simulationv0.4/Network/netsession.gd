@@ -26,6 +26,10 @@ extends Node
 @export var spawn_species := "CATRONAUTE"     # what a joining player plays
 @export var spawn_point: Node3D               # where (empty = the world's center)
 @export var spawn_radius := 3.0
+## A joining player appears next to the host's own character (e.g. in the ship), when the
+## host plays one. Off (or no host character): at spawn_point.
+@export var spawn_near_host := true
+@export var near_host_radius := 1.5
 @export var spawn_as_adult := true
 ## true: a leaving player's agent is removed. false: it stays, played by the AI.
 @export var remove_agent_on_leave := true
@@ -296,7 +300,7 @@ func host_player_joined(peer_id: int) -> void:
 	if sp == null:
 		push_warning("NetSession: no species named %s" % spawn_species)
 		return
-	var at := _spawn_spot()
+	var at := _spawn_spot(sp)
 	var i: int = sp.free_indices[sp.free_indices.size() - 1] if sp.free_indices.size() > 0 \
 			else sp.entity_count
 	var before: int = sp.active_entity_count
@@ -338,7 +342,19 @@ func _on_pilot_removed(pl: Pilot) -> void:
 		Network.assign(pl.peer_id, -1)
 
 
-func _spawn_spot() -> Vector3:
+func _spawn_spot(sp = null) -> Vector3:
+	# Next to the host's character (where the host is: in the ship after a travel...)
+	if spawn_near_host and controller != null and controller.pilot != null:
+		var hs = controller.pilot.species
+		var hi: int = controller.pilot.index
+		if hi < hs.entity_count and hs.active_alife_array[hi] != 0:
+			var a0 := randf() * TAU
+			var r0 := near_host_radius * (0.5 + 0.5 * randf())
+			var q: Vector3 = hs.position_array[hi] + Vector3(cos(a0) * r0, 0.0, sin(a0) * r0)
+			q = alifemanager.keep_in_world(q)
+			var fl: float = sp.floor_under(q + Vector3.UP) if sp != null else NAN
+			q.y = fl if not is_nan(fl) else hs.position_array[hi].y
+			return q
 	var c: Vector3 = spawn_point.global_position if spawn_point != null else WorldWrap.size * 0.5
 	var a := randf() * TAU
 	var r := sqrt(randf()) * spawn_radius
@@ -1216,7 +1232,10 @@ func _host_apply_client_moves() -> void:
 		if ok and hg != null:
 			var cur_fl: float = sp.floor_y[i] if "floor_y" in sp and i < sp.floor_y.size() else cur.y
 			var r := hg.move(cur, target, cur_fl)
-			var off := Vector2(r.x - target.x, r.z - target.z).length()
+			# (the grid's move comes back wrapped: compared the short way through the border,
+			# else crossing it looked like ending a whole world away: refused, snapped back)
+			var rn := _near(r, target)
+			var off := Vector2(rn.x - target.x, rn.z - target.z).length()
 			if off > wall_tolerance:
 				ok = false                    # the path goes through a wall
 				why = "blocked by the height grid: ends %.2f away from the claimed spot" % off

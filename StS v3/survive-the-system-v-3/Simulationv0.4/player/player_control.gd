@@ -673,6 +673,9 @@ func start_remote_view(sp, i: int) -> void:
 		if _saved_smoothing < 0.0:
 			_saved_smoothing = camera.follow_smoothing
 		camera.follow_smoothing = control_camera_smoothing
+		if spawn_zoom > 0.0:                         # same zoom as the host's own spawn
+			camera.follow_distance = clampf(spawn_zoom,
+					camera.follow_min_distance, camera.follow_max_distance)
 	set_control_view(control_view)
 	if first:
 		control_started.emit(sp, i)
