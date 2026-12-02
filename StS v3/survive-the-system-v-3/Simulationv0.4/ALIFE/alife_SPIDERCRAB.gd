@@ -81,7 +81,7 @@ var gravity := 20.0                       # falling off a ledge (units / s²)
 
 func _init() -> void:
 	photosynthesis_on = false
-	init_size = 1.5
+	init_size = 5.5
 	species_name = "SPIDERCRAB"
 	sprite =preload("res://Alife/animal/Spider/Spidercrab.png")
 	hframes = 1
@@ -94,8 +94,8 @@ func _init() -> void:
 	#LIFECYCLE/DUP
 	duplication_range = 1
 	seed_energy = 1000
-	seed_biomass = 100
-	max_life_cycle = 4
+	seed_biomass = 200
+	max_life_cycle = 0
 	growth_cost = [1000,1000,1000,1000,1000] #Should be size of max_life+1
 	growth_rate = 2
 
@@ -106,8 +106,8 @@ func _init() -> void:
 	#Hunger: hunts below hunt_start_energy, keeps hunting until hunt_stop_energy.
 	# hunt_stop_energy must stay above the duplication energy (5 * seed_energy = 5000),
 	# or adults stop eating before they can reproduce
-	hunt_start_energy = 1500.0
-	hunt_stop_energy = 3500.0
+	hunt_start_energy = 1000.0
+	hunt_stop_energy = 1200.0
 
 	#Flock par
 	#contact par
@@ -279,7 +279,7 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 	#--------CORPSE: decays, an adult corpse releases its eggs
 		if alive_array[i] == 0:
 			var b := current_biomass[i]
-			b -= 2.0 * step
+			b -= .1 * step
 			current_biomass[i] = b
 			if b < 0:
 				local_pending_remove_id.append(i)
@@ -507,6 +507,7 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 
 	#--------maintain cost (simulated time)
 		_energy += -1.0 * step
+		print(_energy)
 
 	#--------DEATH
 		if _energy < 0 :
@@ -688,6 +689,7 @@ func _eat_corpse(id: int, offs: PackedInt32Array) -> float:
 		return 0.0
 	var gained: float = maxf(sp_o.current_biomass[local], 0.0)
 	sp_o.current_biomass[local] = 0                # eaten: its species removes it
+	print(gained)
 	return gained
 
 

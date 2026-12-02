@@ -3,9 +3,9 @@
 [ext_resource type="Script" uid="uid://deprlodirqr67" path="res://Simulationv0.4/Machine/view_follow.gd" id="1_5tkjq"]
 [ext_resource type="Texture2D" uid="uid://ngicelgbn2di" path="res://assets/assets kyun/spaceship_texture1.png" id="1_sd7p2"]
 [ext_resource type="Material" uid="uid://b8f7aa5k2jk3w" path="res://World/spaceship/glass.tres" id="2_ugwbu"]
-[ext_resource type="Script" path="res://Simulationv0.4/Machine/label_3d_input.gd" id="4_efb1q"]
+[ext_resource type="Script" uid="uid://bv00h7u1xtx16" path="res://Simulationv0.4/Machine/label_3d_input.gd" id="4_efb1q"]
 [ext_resource type="PackedScene" uid="uid://bcgucsk1xjnrv" path="res://Simulationv0.4/Machine/machine_shop.tscn" id="5_5tkjq"]
-[ext_resource type="Script" path="res://Simulationv0.4/Object/shopItem.gd" id="6_1fbfh"]
+[ext_resource type="Script" uid="uid://uf8c3cna17u1" path="res://Simulationv0.4/Object/shopItem.gd" id="6_1fbfh"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cfhjn"]
 
@@ -530,7 +530,7 @@ metadata/_custom_type_script = "uid://uf8c3cna17u1"
 [sub_resource type="Resource" id="Resource_6mgce"]
 script = ExtResource("6_1fbfh")
 species = "CLAWS"
-price = 200
+price = 50
 metadata/_custom_type_script = "uid://uf8c3cna17u1"
 
 [node name="new_ship" type="Node3D" unique_id=761211231]

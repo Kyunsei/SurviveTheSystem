@@ -15,7 +15,7 @@
 [ext_resource type="Script" uid="uid://cbbycsjug3oy0" path="res://Simulationv0.4/held_scene_manager.gd" id="9_ueuv1"]
 [ext_resource type="Script" uid="uid://ckvt014hdkps8" path="res://Simulationv0.4/player/player_control.gd" id="12_qijgx"]
 [ext_resource type="Script" uid="uid://cl7etd8s32kjr" path="res://Simulationv0.4/Network/netsession.gd" id="21_1bjow"]
-[ext_resource type="Script" path="res://Simulationv0.4/world/ambiantsound.gd" id="22_nv2jh"]
+[ext_resource type="Script" uid="uid://cgatnf7j5s7cu" path="res://Simulationv0.4/world/ambiantsound.gd" id="22_nv2jh"]
 [ext_resource type="AudioStream" uid="uid://w5t472uxepbd" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_03Trees.wav" id="23_h6det"]
 [ext_resource type="AudioStream" uid="uid://dkrfsi8r8f2aj" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_04Spider.wav" id="24_pqu6x"]
 [ext_resource type="AudioStream" uid="uid://btywbeiwsbmve" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_05JellyBees.wav" id="25_ejmsc"]

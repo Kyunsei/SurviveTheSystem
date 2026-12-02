@@ -3,8 +3,10 @@ class_name ALIFE_BUGSHEEP
 ## Bugsheep: grazing flock animal, driven by a small finite state machine.
 ##
 ## States (stored in current_action, also read by the shader):
-##   IDLE     fed (above hunger_threshold): flocks; alone, it follows the sheep scent
-##            (juvenile + adult fields) to find the others
+##   IDLE     fed (above hunger_threshold): roams slowly with the flock, wandering about
+##            (a direction that drifts), staying in the grass; alone, it follows the sheep
+##            scent (juvenile + adult fields) to find the others. A fed adult with enough
+##            energy looks for a partner instead (see REPRODUCTION)
 ##   HUNGRY   below hunger_threshold: goes to the grass (food scent), grazes on contact,
 ##            and keeps eating until full_threshold, then back to IDLE
 ##   AVOID    a predator is close: flees, until it is well away
@@ -32,9 +34,12 @@ enum action { IDLE, HUNGRY, AVOID }   # = current_action values (same numbers as
 #   fields     its fields to smell and count ([] = its whole density field)
 #   max_stage  only its agents up to this life cycle stage (-1 = any)
 #   dead_max_stage  its corpses are eaten too, up to this stage (-1 = never, default)
+#   priority   0 = favourite (default), higher = only when no better food is around
+#              (its scent also pulls weaker: low_priority_scent per level)
 # Food on the ground is eaten; carried food (state 2) is followed but not eaten.
 var foods: Array[Dictionary] = []
 var eat_distance := 1.0              # eats food closer than this
+var low_priority_scent := 0.3        # scent pull of a food, per priority level (1, 0.3, 0.09...)
 
 #STATE MACHINE (set in _init)
 var hunger_threshold := 1500.0       # IDLE -> HUNGRY below this energy
@@ -78,6 +83,28 @@ var hurt_min_drop := 1.0             # smaller losses (slow starving) make no so
 var last_health := PackedFloat32Array()
 var _alerts_per_chunk: Array = []    # per chunk: sheep that started fleeing this tick
 
+#ROAMING (IDLE): slow wandering together, in the grass, not straight lines
+var roam_speed := 2.5                # speed while roaming (max_speed is for fleeing / seeking)
+var wander_jitter := 1.5             # how fast the wandering direction drifts (radians / s)
+var w_wander := 0.6                  # how strongly it follows its wandering direction
+var graze_min_food := 3.0            # less food than this in its field cell: heads to the grass
+var w_stay_grass := 1.0              # how strongly it heads back to the grass
+var wander_angle := PackedFloat32Array()   # each sheep's wandering direction (radians)
+
+#REPRODUCTION: two compatible adults (opposite sex, both fed and with enough energy) meet
+# and lay `litter` eggs together; the eggs' energy (seed_energy each) is paid half by each
+var breed_energy := 2000.0           # each parent needs at least this
+var litter := 3                      # eggs per mating
+var mate_sight := 15.0               # looks for a partner this far
+var mate_distance := 1.5             # close enough to mate
+var w_mate := 1.5                    # how strongly it goes to its partner
+var max_population := 20             # no more eggs once there are this many sheep (0 = no limit)...
+var cap_while_alive := "SPIDERCRAB"   # ...only while this species has living agents ("" = always)
+var max_sheep_per_cell := 2.0        # not in a crowded field cell...
+var min_grass_per_cell := 30.0       # ...and only where there is grass
+var sex := PackedInt32Array()        # 0 / 1, at birth: partners must differ
+var _mates_per_chunk: Array = []     # per chunk: pairs [a, b] that meet this tick
+
 #WALKABLE AREA (given by NavWorld; null = flat ground at ground_y, no walls)
 var height_grid: HeightGrid = null
 var floor_y := PackedFloat32Array()  # height of the floor under each sheep
@@ -109,6 +136,7 @@ func _init() -> void:
 		{"species": "", "fields": [], "max_stage": -1},                       # grass
 		{"species": "tree", "fields": ["fruit", "sapling"], "max_stage": 1,   # fruits + saplings
 				"dead_max_stage": 0},                                         # + dead fruits
+		{"species": "CLOVERMOSS", "fields": [], "max_stage": -1, "priority": 1},   # moss: if nothing better
 	]
 	eat_distance = 1.0
 
@@ -175,6 +203,8 @@ func _init_alife_par():
 	super()
 	floor_y = []
 	last_health = []
+	wander_angle = []
+	sex = []
 
 
 ## Same as every species, then the floor under the new sheep (where it was spawned).
@@ -191,6 +221,12 @@ func Build_New_Life(pos: Vector3, e: float = seed_energy, lc := 0, col := Color(
 	if i >= last_health.size():
 		last_health.resize(i + 1)
 	last_health[i] = current_health[i]
+	if i >= wander_angle.size():
+		wander_angle.resize(i + 1)
+	wander_angle[i] = randf() * TAU
+	if i >= sex.size():
+		sex.resize(i + 1)
+	sex[i] = randi() % 2
 
 
 ## The state machine: next state from the current one, energy and closest predator.
@@ -213,6 +249,8 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 	var local_pending_spawn_id : PackedInt32Array
 	var local_pending_remove_id: PackedInt32Array
 	var alerts := PackedInt32Array()          # sheep that start fleeing (sound on the main thread)
+	var mates := PackedInt32Array()           # pairs that meet (eggs laid on the main thread)
+	var mate_rings := ceili(mate_sight / maxf(alifemanager.cell_size.x, 0.001))
 	var step := dt                            # fixed simulated time per tick (speed = more ticks)
 
 	#MAP
@@ -246,6 +284,7 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 	var food_fids: Array[PackedInt32Array] = []   # per food: the fields to smell / count
 	var food_max := PackedInt32Array()            # per food: max life stage eaten
 	var food_dead_max := PackedInt32Array()       # per food: max life stage of eaten corpses
+	var food_prio := PackedInt32Array()           # per food: 0 = favourite, higher = less
 	for f in foods:
 		var fs: ALIFE = alifemanager.species_array[0] if f["species"] == "" \
 				else _species_named(f["species"])
@@ -262,6 +301,7 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 		food_fids.append(ids)
 		food_max.append(f["max_stage"])
 		food_dead_max.append(f.get("dead_max_stage", -1))
+		food_prio.append(f.get("priority", 0))
 
 	#AVOID: the species that exist in this world
 	var threats: Array[ALIFE] = []
@@ -444,6 +484,7 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 
 	#--------ACT: what each state does
 		var flock_w := flock_weight_idle
+		var mating := false
 		match state:
 			action.AVOID:
 				# Flee: harder the closer the predator, still a little until calm again
@@ -462,23 +503,27 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 						for fid in food_fids[k]:
 							gk += food_sps[k].field_gradient(fid, c)
 						if gk.length_squared() > 1e-6:
-							g += gk.normalized()
+							g += gk.normalized() * pow(low_priority_scent, food_prio[k])   # moss pulls less
 					if g.length_squared() > 1e-6:
 						steer += (g.normalized() * max_speed - v) * w_seek
 				else:
-					# Closest food of any kind
+					# Closest food of the best priority found around (moss only if nothing better)
 					var best_d2 := INF
 					var best_sp: ALIFE = null
 					var best_local := -1
 					var best_delta := Vector3.ZERO
+					var best_prio := 1 << 30
 					for k in food_sps.size():
+						if food_prio[k] > best_prio:
+							continue                  # a better kind is already found
 						var found := _nearest_food(p, global_i, food_sps[k], food_max[k],
 								food_dead_max[k], 4)
 						var id := int(found.w)
 						if id < 0:
 							continue
 						var _delta := Vector3(found.x, found.y, found.z)
-						if _delta.length_squared() < best_d2:
+						if food_prio[k] < best_prio or _delta.length_squared() < best_d2:
+							best_prio = food_prio[k]
 							best_d2 = _delta.length_squared()
 							best_sp = food_sps[k]
 							best_local = id - offs[food_sps[k].species_id]
@@ -495,11 +540,42 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 
 			action.IDLE:
 				flock_w = flock_weight_idle
-				if n == 0:
-					# Alone: follow the scent of the other sheep (juveniles + adults) to the flock
-					var fg := field_gradient(juvenile_field, c) + field_gradient(adult_field, c)
-					if fg.length_squared() > 1e-6:
-						steer += (fg.normalized() * max_speed - v) * w_friend
+				# Fed adult with energy to spare: looks for a compatible partner
+				if not is_player and lifecycle == max_life_cycle and _energy >= breed_energy \
+						and i < sex.size() and FIELD_count[c] < max_sheep_per_cell + 1.0 \
+						and food_here > min_grass_per_cell:
+					var m := _nearest_mate(p, global_i, sex[i], mate_rings)
+					var mj := int(m.w)
+					if mj >= 0:
+						mating = true
+						var to := Vector3(m.x, 0.0, m.z)
+						var dist := to.length()
+						if dist < mate_distance:
+							if global_i < mj:             # one of the two records the pair
+								mates.append(i)
+								mates.append(mj - base)
+						elif dist > 1e-4:
+							steer += (to / dist * max_speed - v) * w_mate
+				if not mating:
+					# Roam: a wandering direction that drifts, slow, with the flock
+					var ang: float = wander_angle[i] if i < wander_angle.size() else 0.0
+					ang += randf_range(-wander_jitter, wander_jitter) * step * sim_speed
+					if i < wander_angle.size():
+						wander_angle[i] = ang
+					steer += (Vector3(cos(ang), 0.0, sin(ang)) * roam_speed - v) * w_wander
+					# Out of the grass: back towards it (food scent)
+					if food_here < graze_min_food:
+						var gg := Vector3.ZERO
+						for k in food_sps.size():
+							for fid in food_fids[k]:
+								gg += food_sps[k].field_gradient(fid, c)
+						if gg.length_squared() > 1e-6:
+							steer += (gg.normalized() * roam_speed - v) * w_stay_grass
+					if n == 0:
+						# Alone: follow the scent of the other sheep (juveniles + adults) to the flock
+						var fg := field_gradient(juvenile_field, c) + field_gradient(adult_field, c)
+						if fg.length_squared() > 1e-6:
+							steer += (fg.normalized() * max_speed - v) * w_friend
 
 
 	#--------SPIKES: push away from the closest spiky plant (weaker / none while fleeing)
@@ -531,6 +607,8 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 		steer = steer.limit_length(max_force * (3.0 if state == action.AVOID else 2.0))
 		var new_v := v + steer #* delta
 		new_v = new_v.limit_length(max_speed)
+		if state == action.IDLE and not mating and n > 0:
+			new_v = new_v.limit_length(roam_speed)   # roaming with the flock: slow
 		if idle_nudge > 0.0 and new_v.length_squared() < 1e-6:
 			new_v = Vector3(randf_range(-1, 1), 0.0, randf_range(-1, 1)) * idle_nudge   # small nudge
 
@@ -555,18 +633,7 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 		if _energy < 0 or current_health[i] <0 :
 			alive_array[i] = 0
 
-	#--------Duplicate
-		var sheep_here := FIELD_count[c]        # sheep in my field cell this frame
-		var grass_here := food_here             # food in my field cell
-		var max_sheep_per_cell := 2.0
-		var min_grass_per_cell := 30
-		
-		if active_entity_count < 25:
-			if _energy >= 1.5 * seed_energy * 3 and sheep_here < max_sheep_per_cell and grass_here > min_grass_per_cell:
-				local_pending_spawn_id.append(i)
-				local_pending_spawn_id.append(i)
-				local_pending_spawn_id.append(i)
-				_energy -= seed_energy*3
+	#--------Reproduction: pairs that met (above) lay their eggs on the main thread
 
 		#update Value
 		current_energy_array[i] = _energy
@@ -578,6 +645,8 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 	remove_per_chunk[local_id] = local_pending_remove_id
 	if local_id < _alerts_per_chunk.size():
 		_alerts_per_chunk[local_id] = alerts
+	if local_id < _mates_per_chunk.size():
+		_mates_per_chunk[local_id] = mates
 
 
 ## Spawns / removes, then the sounds of this tick (main thread: SoundManager is a node).
@@ -591,6 +660,18 @@ func Build_and_remove_pendings():
 					SoundManager.play("alert", [self], position_array[i])
 	_alerts_per_chunk.resize(spawn_per_chunk.size())
 	_alerts_per_chunk.fill(null)
+	_lay_eggs()
+	# Sheep from an older save (no sex / wandering direction yet): given one now
+	if sex.size() < entity_count:
+		var from := sex.size()
+		sex.resize(entity_count)
+		for i in range(from, entity_count):
+			sex[i] = randi() % 2
+	if wander_angle.size() < entity_count:
+		var from := wander_angle.size()
+		wander_angle.resize(entity_count)
+		for i in range(from, entity_count):
+			wander_angle[i] = randf() * TAU
 	# Hurt: health lost since the last tick (any cause)
 	if last_health.size() < entity_count:
 		last_health.resize(entity_count)
@@ -600,6 +681,121 @@ func Build_and_remove_pendings():
 				and last_health[i] - h >= hurt_min_drop:
 			SoundManager.play("hurt", [self], position_array[i])
 		last_health[i] = h
+
+
+## Pairs that met this tick: each parent pays half the eggs' energy, `litter` eggs are laid
+## between them. A sheep mates once per tick; both must still be able to.
+func _lay_eggs() -> void:
+	var used := {}
+	var capped := max_population > 0 and _cap_active()
+	for list in _mates_per_chunk:
+		if not (list is PackedInt32Array):
+			continue
+		for k in range(0, list.size() - 1, 2):
+			var a: int = list[k]
+			var b: int = list[k + 1]
+			if used.has(a) or used.has(b) or not _can_mate(a) or not _can_mate(b):
+				continue
+			if capped and active_entity_count + litter > max_population:
+				break
+			used[a] = true
+			used[b] = true
+			var cost := seed_energy * litter * 0.5    # each parent: half of the eggs' energy
+			current_energy_array[a] -= cost
+			current_energy_array[b] -= cost
+			var pa := position_array[a]
+			var d := position_array[b] - pa
+			if world.border_type_x == world.Border.WRAP: d.x -= world.size.x * roundf(d.x / world.size.x)
+			if world.border_type_z == world.Border.WRAP: d.z -= world.size.z * roundf(d.z / world.size.z)
+			var mid := alifemanager.keep_in_world(pa + d * 0.5)
+			for e in litter:
+				var at := on_floor(pick_random_position(Vector3(duplication_range, 0, duplication_range), mid))
+				if at.x == INF:
+					at = mid
+				Build_New_Life(at, seed_energy, 0, current_color[a])
+	_mates_per_chunk.resize(spawn_per_chunk.size())
+	_mates_per_chunk.fill(null)
+
+
+## The population limit applies: cap_while_alive is "" or still has living agents.
+func _cap_active() -> bool:
+	if cap_while_alive == "":
+		return true
+	var csp = alifemanager.codex.species.get(cap_while_alive)
+	if csp == null:
+		return false                              # not in this world: no limit
+	for j in csp.entity_count:
+		if csp.active_alife_array[j] != 0 and csp.alive_array[j] != 0:
+			return true
+	return false
+
+
+func _can_mate(j: int) -> bool:
+	return j >= 0 and j < entity_count and active_alife_array[j] == 1 and alive_array[j] != 0 \
+			and current_life_state[j] == max_life_cycle and current_energy_array[j] >= breed_energy * 0.9
+
+
+## Closest compatible partner around p (own species): an adult of the other sex, alive, on
+## the ground, fed (energy >= breed_energy), not a player. Ring search on the contact grid.
+## Returns Vector4(dx, dy, dz, global_id), id = -1 if none.
+func _nearest_mate(p: Vector3, me: int, my_sex: int, max_rings: int) -> Vector4:
+	var am := alifemanager
+	var W: int = am.GRID_W
+	var H: int = am.GRID_H
+	var D: int = am.GRID_D
+	var cs: Vector3 = am.cell_size
+	var cell_items: PackedInt32Array = am.cell_items
+	var sorted_pos: PackedVector3Array = am.sorted_pos
+	var offs: PackedInt32Array = am.global_species_offset
+	var lo := offs[species_id]
+	var hi := offs[species_id + 1]
+	var ws: Vector3 = world.size
+	var wx: bool = world.border_type_x == world.Border.WRAP
+	var wz: bool = world.border_type_z == world.Border.WRAP
+	var cx := clampi(int(p.x / cs.x), 0, W - 1)
+	var cz := clampi(int(p.z / cs.z), 0, D - 1)
+	var lim_x := mini(max_rings, (W - 1) / 2) if wx else max_rings
+	var lim_z := mini(max_rings, (D - 1) / 2) if wz else max_rings
+	var cmin := minf(cs.x, cs.z)
+	var sight2 := mate_sight * mate_sight
+	var best := -1
+	var best_d2 := INF
+	var best_d := Vector3.ZERO
+	for r in max_rings + 1:
+		if best >= 0 and best_d2 <= pow((r - 1) * cmin, 2):
+			break
+		for dz in range(-mini(r, lim_z), mini(r, lim_z) + 1):
+			var z := cz + dz
+			if not wz and (z < 0 or z >= D): continue
+			var zw := posmod(z, D)
+			for dx in range(-mini(r, lim_x), mini(r, lim_x) + 1):
+				if maxi(absi(dx), absi(dz)) != r:
+					continue
+				var x := cx + dx
+				if not wx and (x < 0 or x >= W): continue
+				var xw := posmod(x, W)
+				for y in H:
+					var span := am.cell_span(xw + W * (y + H * zw), lo, hi)
+					for k in range(span.x, span.y):
+						var j: int = cell_items[k]
+						if j < lo or j >= hi or j == me:
+							continue
+						var l := j - lo
+						if active_alife_array[l] != 1 or alive_array[l] == 0 \
+								or current_life_state[l] != max_life_cycle \
+								or l >= sex.size() or sex[l] == my_sex \
+								or current_energy_array[l] < breed_energy \
+								or pilot_id[l] >= 0:
+							continue
+						var d: Vector3 = sorted_pos[k] - p
+						if wx: d.x -= ws.x * roundf(d.x / ws.x)
+						if wz: d.z -= ws.z * roundf(d.z / ws.z)
+						var d2 := d.length_squared()
+						if d2 < best_d2 and d2 <= sight2:
+							best_d2 = d2
+							best = j
+							best_d = d
+	return Vector4(best_d.x, best_d.y, best_d.z, float(best))
 
 
 ## A species of this world by its species_name, or null.
