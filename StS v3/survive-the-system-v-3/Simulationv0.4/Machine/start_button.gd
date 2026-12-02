@@ -47,7 +47,7 @@ var _message_left := 0.0
 var _zone := AABB()
 var _last_at := Vector3.ZERO
 var _unload_wait := false
-var _wait_time := 0.0
+var _wait_start := 0
 var _wait_said := false                     # cargo to put in this ship once the world is ready
 
 
@@ -371,15 +371,21 @@ func _try_unload() -> void:
 		_unload_wait = false                      # kept in SceneMemory.cargo for another ship
 		return
 	var am := alifemanager if alifemanager != null else _find_am(get_tree().root)
-	if am == null or not am.world_generated or am.tick_running():
-		_wait_time += get_process_delta_time()
-		if _wait_time > 5.0 and not _wait_said:
+	if am == null or not am.world_generated:
+		if _wait_start == 0:
+			_wait_start = Time.get_ticks_msec()
+		elif Time.get_ticks_msec() - _wait_start > 60000 and not _wait_said:
 			_wait_said = true
-			push_warning("%s: cargo still waiting (AlifeManager %s, world generated %s, tick running %s)" % [
-					machine_name, am != null, am != null and am.world_generated,
-					am != null and am.tick_running()])
+			push_warning("%s: cargo still waiting after 60 s (AlifeManager %s, world generated %s)" % [
+					machine_name, am != null, am != null and am.world_generated])
 		return
 	_unload_wait = false
+	print("%s: world ready, unloading the cargo" % machine_name)
+	am.when_free(_unload.bind(am))                # right now, or right after the running tick
+
+
+## Puts the cargo in this ship (main thread, no tick running: called through when_free).
+func _unload(am: AlifeManager) -> void:
 	var xf := ship.global_transform
 	var made := 0
 	for c in SceneMemory.cargo:

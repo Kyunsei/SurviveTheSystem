@@ -163,6 +163,8 @@ var _eat_smooth := 0.0                       # client: the circle eases between 
 var _seq := 0
 var _highlighted_machine = null
 var _eat_circle := Control.new()
+var _throw_bg := ColorRect.new()             # throw charge bar (above the health diamonds)
+var _throw_fill := ColorRect.new()
 var _hitbox := MeshInstance3D.new()
 var _hitbox_time := 0.0
 var _hitbox_seen := 0                        # pilot.attack_serial already shown
@@ -209,6 +211,7 @@ func _ready() -> void:
 	_build_hints()
 	_build_hp()
 	_build_eat_circle()
+	_build_throw_bar()
 	_build_talk_prompt()
 	_build_death_screen()
 	_build_credits()
@@ -608,6 +611,7 @@ func _process(delta: float) -> void:
 	_update_machine_highlight()
 	_update_energy_bar()
 	_update_hp()                                 # after the bar: the diamonds sit above it
+	_update_throw_bar()                          # above the diamonds
 	_update_credits()
 	_update_hunger(delta)
 	_update_eat_circle()                         # above the bar (and the diamonds)
@@ -845,13 +849,12 @@ func _current_hints() -> Array:
 		["%s %s %s" % [_key("view_north", "1"), _key("view_camera", "2"),
 				_key("view_first_person", "3")], "view"],
 		[_key("free_cursor", "Esc"), "cursor"],
-		[_key("agent_control", "C"), "release"],
 	])
 	return hints
 
 
 func _update_hints() -> void:
-	if not show_key_hints or not is_controlling():
+	if not show_key_hints or not is_controlling() or held_species != null:   # holding: nothing on top
 		_hints.visible = false
 		return
 
@@ -1238,6 +1241,36 @@ func _charge_value() -> float:
 	return remote_charge if is_net_client() else -1.0
 
 
+# --- Throw charge bar (above the health diamonds, while throw is held) ----------------
+
+@export_group("Throw bar")
+@export var throw_bar_color := Color(1.0, 0.6, 0.2)
+
+func _build_throw_bar() -> void:
+	_throw_bg.color = Color(0, 0, 0, 0.6)
+	_throw_bg.size = energy_bar_size + Vector2(2, 2)
+	_throw_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_throw_bg.visible = false
+	_throw_fill.position = Vector2(1, 1)
+	_throw_fill.size = energy_bar_size
+	_throw_fill.color = throw_bar_color
+	_throw_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_throw_bg.add_child(_throw_fill)
+	_layer.add_child(_throw_bg)
+
+
+## Throw charge: a bar just above the health diamonds (or the energy bar), while charging.
+func _update_throw_bar() -> void:
+	var c := _charge_value()
+	if c < 0.0 or not _bar_bg.visible:
+		_throw_bg.visible = false
+		return
+	_throw_fill.size.x = energy_bar_size.x * clampf(c, 0.0, 1.0)
+	var top := _hp.position.y if _hp.visible else _bar_bg.position.y
+	_throw_bg.position = Vector2(_bar_bg.position.x, top - _throw_bg.size.y - 3.0).round()
+	_throw_bg.visible = true
+
+
 func _draw_eat_circle() -> void:
 	var c := _eat_circle.size * 0.5
 	var r := eat_circle_radius
@@ -1386,37 +1419,15 @@ func _build_status() -> void:
 
 
 func _update_status() -> void:
-	if not is_controlling():
+	if not is_controlling() or held_species != null:   # holding something: nothing on top
 		_status.visible = false
 		return
 	var lines := PackedStringArray()
-	# "Controlling X #0 · view · release": only in debug mode (Settings > General)
-	if SettingsPanel.debug_mode:
-		var view: String = [
-			"[%s] North view" % _key("view_north", "1"),
-			"[%s] Camera view" % _key("view_camera", "2"),
-			"[%s] First person" % _key("view_first_person", "3"),
-		][control_view]
-		lines.append("Controlling %s #%d   ·   %s   ·   %s  release" % [
-				controlled_species.species_name, controlled_index, view,
-				_key("agent_control", "C")])
 	if held_species != null and SettingsPanel.debug_mode:   # debug only
 		lines.append("Carrying %s #%d   ·   %s  drop   ·   hold %s  eat   ·   %s  throw" % [
 				held_species.species_name, held_index,
 				_key("Drop"), _key("eat"), _key("throw")])
-	if target_machine != null and SettingsPanel.debug_mode:   # debug only (the machine has its own label)
-		var action: String
-		if target_machine.has_method("use_label"):
-			action = target_machine.use_label(held_species != null)   # its own word
-		else:
-			action = "feed it" if held_species != null \
-					else ("stop" if target_machine.running else "start")
-		lines.append("%s   ·   %s  %s" % [target_machine.status_text(), _key("Action"), action])
-	var charge := _charge_value()
-	if charge >= 0.0:
-		var filled := roundi(charge * 10.0)
-		lines.append("Throw  [%s%s]  %d%%" % ["■".repeat(filled), "□".repeat(10 - filled),
-				roundi(charge * 100.0)])
+	# (near a machine: nothing here, the machine has its own label above it)
 	_status.text = "\n".join(lines)
 	_status.reset_size()                         # shrinks when lines go away
 	_status.visible = not lines.is_empty()

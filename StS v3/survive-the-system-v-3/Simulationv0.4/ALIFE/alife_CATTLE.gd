@@ -30,7 +30,7 @@ func _init() -> void:
 	#LIFECYCLE/DUP
 	duplication_range = 2
 	seed_energy = 600
-	seed_biomass = 200 #
+	seed_biomass = 10 #
 	max_life_cycle = 2
 	growth_cost = [1000,1000,1000] #Should be size of max_life+1
 	growth_rate = 0.5

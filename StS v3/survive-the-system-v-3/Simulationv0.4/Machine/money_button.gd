@@ -29,7 +29,8 @@ extends Machine
 @export var not_full_message := "The collector isn't full yet"
 @export var empty_message := "The collector is empty"
 @export var too_far_message := "The collector isn't here"
-@export var paid_message := "+%d credits"
+## Popup after a cash out, e.g. "+%d credits" (%d = the credits). Empty = no popup.
+@export var paid_message := ""
 @export var message_time := 3.0
 @export var popup_font_size := 22
 
@@ -84,7 +85,10 @@ func interact(agent_species, agent_index: int, _held_species, _held_index: int) 
 		am.when_free(_drop_coins.bind(am, credits, col.global_position))   # arrays may be busy
 	else:
 		Wallet.add(peer, credits)
-	_say(paid_message % roundi(credits), 0)       # everyone sees the payout
+	if paid_message != "":
+		_say(paid_message % roundi(credits), 0)   # everyone sees the payout
+	else:
+		print("%s: +%d credits" % [machine_name, roundi(credits)])
 	return false
 
 

@@ -4,7 +4,9 @@ class_name Spawner
 ## Place it in the world: while the simulation runs, it spawns agents of one species
 ## around itself, once or every N ticks (one tick = one simulation cycle).
 ##
-##   mode ONCE:   `count` agents, start_delay ticks after the simulation starts
+##   mode ONCE:   `count` agents, start_delay ticks after the simulation starts. Only the
+##                first time: a scene loaded again (its world restored) doesn't get them twice
+##                (SceneMemory, saved with the game; Reset save forgets it)
 ##   mode REPEAT: `count` agents every `interval` ticks (repeat_times rounds, 0 = forever)
 ##
 ## Agents appear at random inside the circle (`radius`), on the ground at this node's
@@ -134,7 +136,7 @@ func _step(_delta: float) -> void:
 			return
 		sim_is_ready = true
 		_next_tick = -1                            # start_delay counts from now
-	if mode == Mode.ONCE and spawns_done >= 1:
+	if mode == Mode.ONCE and (spawns_done >= 1 or _done_before()):
 		return
 	if mode == Mode.REPEAT and repeat_times > 0 and spawns_done >= repeat_times:
 		return
@@ -147,7 +149,23 @@ func _step(_delta: float) -> void:
 
 	spawn_now()
 	spawns_done += 1
+	if mode == Mode.ONCE:
+		SceneMemory.spawned_once[_key()] = true   # this world has them now
 	_next_tick = tick + maxi(interval, 1)
+
+
+## This spawner in this scene, for SceneMemory.
+func _key() -> String:
+	var scene := get_tree().current_scene
+	return "%s::%s" % [scene.scene_file_path if scene != null else "", scene.get_path_to(self)
+			if scene != null else get_path()]
+
+
+## ONCE, already done in this world: it spawned before, and the world was kept (restored).
+func _done_before() -> bool:
+	var scene := get_tree().current_scene
+	return scene != null and SceneMemory.has_world(scene.scene_file_path) \
+			and SceneMemory.spawned_once.has(_key())
 
 
 func _species():

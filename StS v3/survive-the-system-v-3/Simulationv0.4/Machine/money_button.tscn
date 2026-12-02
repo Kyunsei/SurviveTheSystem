@@ -41,10 +41,10 @@ size = Vector3(0.3, 0.01, 0.3)
 script = ExtResource("1_5rpek")
 coin_radius = 10.0
 
-[node name="StartShip_model" type="MeshInstance3D" parent="." unique_id=1662731851]
+[node name="StartShip_model" type="MeshInstance3D" parent="." unique_id=1662731851 groups=["navmesh_source"]]
 mesh = SubResource("BoxMesh_bkja4")
 
-[node name="MainBoard2" type="MeshInstance3D" parent="StartShip_model" unique_id=784617793]
+[node name="MainBoard2" type="MeshInstance3D" parent="StartShip_model" unique_id=784617793 groups=["navmesh_source"]]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 0, 0.7, 0)
 mesh = SubResource("PrismMesh_2i0j3")
 

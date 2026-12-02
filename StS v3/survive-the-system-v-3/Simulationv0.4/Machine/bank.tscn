@@ -16,7 +16,7 @@ outside_anchor = 1
 interact_range = 4.0
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=482266309 groups=["navmesh_source"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7130549, 0)
 mesh = SubResource("BoxMesh_eg1w5")
 
 [node name="Node3D" type="Node3D" parent="." unique_id=599958054]

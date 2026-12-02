@@ -12,7 +12,7 @@ func init():
 	total_time = 0
 
 	var bar := DeliveryBar.new()              # biomass delivered, top of the screen
-	bar.goal = 10000.0
+	bar.goal = 200000.0
 	add_child(bar)
 	
 	if Network.is_client():

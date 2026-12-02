@@ -23,6 +23,8 @@ static var last_scene := ""                   # the scene the game was in (Conti
 static var cargo: Array = []
 ## Biomass delivered so far (every cash out adds to it): the DeliveryBar.
 static var delivered := 0.0
+## Spawners in ONCE mode that already spawned in their world ("scene::node path" -> true).
+static var spawned_once := {}
 static var cargo_from := ""                   # the scene it was taken from (left out of its save)
 
 const SAVE_PATH := "user://save.dat"
@@ -67,15 +69,9 @@ static func save_scene(root: Node) -> void:
 				var i: int = pl.index
 				if sp.active_alife_array[i] == 0 or sp.alive_array[i] == 0:
 					continue                      # dead: nothing to carry over
-				players[pl.peer_id] = {
-					"species": sp.species_name,
-					"energy": sp.current_energy_array[i],
-					"health": sp.current_health[i],
-					"max_health": sp.current_max_health[i],
-					"life": sp.current_life_state[i],
-					"size": sp.current_size[i],
-					"biomass": sp.current_biomass[i],
-				}
+				# Everything about it (energy, health, size... and the species' own arrays:
+				# carrying_power from a power fruit, upgrades...), not its place or links
+				players[pl.peer_id] = {"species": sp.species_name, "values": agent_values(sp, i)}
 				skip.append([sp.species_name, i])
 		if cargo_from == root.scene_file_path:
 			for c in cargo:                       # loaded in the ship: gone from this world
@@ -102,12 +98,59 @@ static func apply_player(sp, i: int, peer: int) -> void:
 	if s == null or s["species"] != sp.species_name:
 		return
 	players.erase(peer)
+	if s.has("values"):
+		apply_values(sp, i, s["values"])
+		return
+	# (older saves: the few values kept then)
 	sp.current_energy_array[i] = s["energy"]
 	sp.current_max_health[i] = s["max_health"]
 	sp.current_health[i] = s["health"]
 	sp.current_life_state[i] = s["life"]
 	sp.current_size[i] = s["size"]
 	sp.current_biomass[i] = s["biomass"]
+
+
+## Per-agent arrays NOT carried over: its place, links to other agents, scratch, and arrays
+## that only have the same length by chance.
+const _AGENT_SKIP := ["position_array", "active_alife_array", "holding", "held_by", "pilot_id",
+		"current_grid_id", "current_sungrid_id", "floor_y", "parent_id", "color_packed",
+		"current_velocity", "new_velocity", "last_health",
+		"free_indices", "growth_cost", "food_sp_id", "danger_sp_id", "friend_sp_id"]
+
+
+## Agent i of sp, as a Dictionary: array name -> its value (every per-agent packed array of
+## the species, its own ones too: carrying_power, a vacuum's tank...).
+static func agent_values(sp, i: int) -> Dictionary:
+	var out := {}
+	for pr in sp.get_property_list():
+		if pr.usage & PROPERTY_USAGE_SCRIPT_VARIABLE == 0:
+			continue
+		var n: String = pr.name
+		if n in _AGENT_SKIP or n.begins_with("_") or n.begins_with("FIELD") \
+				or n.begins_with("pending") or n == "SCENT":
+			continue
+		var v = sp.get(n)
+		if (v is PackedFloat32Array or v is PackedFloat64Array or v is PackedInt32Array \
+				or v is PackedColorArray or v is PackedVector3Array or v is PackedByteArray) \
+				and v.size() == sp.entity_count and i < v.size():
+			out[n] = v[i]
+	return out
+
+
+## Puts agent_values back on agent i of sp (arrays it doesn't have are skipped).
+static func apply_values(sp, i: int, vals: Dictionary) -> void:
+	for n in vals:
+		if not (n in sp):
+			continue
+		var arr = sp.get(n)
+		if arr == null or not (arr is PackedFloat32Array or arr is PackedFloat64Array \
+				or arr is PackedInt32Array or arr is PackedColorArray \
+				or arr is PackedVector3Array or arr is PackedByteArray):
+			continue
+		if i >= arr.size():
+			arr.resize(i + 1)                     # a species array filled lazily
+		arr[i] = vals[n]
+		sp.set(n, arr)
 
 
 # --- On disk -----------------------------------------------------------------------------
@@ -125,6 +168,7 @@ static func write_disk() -> void:
 		"last_scene": last_scene,
 		"cargo": cargo,
 		"delivered": delivered,
+		"spawned_once": spawned_once,
 	}
 	var f := FileAccess.open_compressed(SAVE_PATH, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if f == null:
@@ -156,6 +200,7 @@ static func load_disk() -> void:
 	last_scene = d.get("last_scene", "")
 	cargo = d.get("cargo", [])
 	delivered = d.get("delivered", 0.0)
+	spawned_once = d.get("spawned_once", {})
 	Wallet.set_credits(1, d.get("credits", Wallet.starting_credits))
 	Wallet.set_bank(1, d.get("bank", 0.0))
 	print("SceneMemory: loaded from disk (%d worlds, last scene %s)" % [worlds.size(), last_scene])
@@ -187,6 +232,7 @@ static func reset(tree: SceneTree, reload := true) -> void:
 	last_scene = ""
 	cargo.clear()
 	delivered = 0.0
+	spawned_once.clear()
 	Wallet._by_peer.clear()
 	Wallet._bank_by_peer.clear()
 	if FileAccess.file_exists(SAVE_PATH):

@@ -22,7 +22,7 @@
 [ext_resource type="PackedScene" uid="uid://bu7tn4cxtpkt6" path="res://Simulationv0.4/Machine/new_ship.tscn" id="21_t66no"]
 [ext_resource type="PackedScene" uid="uid://fhyxgh24pgus" path="res://Simulationv0.4/Machine/start_button.tscn" id="22_24cqq"]
 [ext_resource type="Resource" uid="uid://bkxibycfi7gx0" path="res://collector_grid_planet.res" id="22_t66no"]
-[ext_resource type="Script" path="res://Simulationv0.4/world/ambiantsound.gd" id="23_fw75y"]
+[ext_resource type="Script" uid="uid://cgatnf7j5s7cu" path="res://Simulationv0.4/world/ambiantsound.gd" id="23_fw75y"]
 [ext_resource type="AudioStream" uid="uid://w5t472uxepbd" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_03Trees.wav" id="24_5k3le"]
 [ext_resource type="AudioStream" uid="uid://dkrfsi8r8f2aj" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_04Spider.wav" id="25_2o7sn"]
 [ext_resource type="AudioStream" uid="uid://btywbeiwsbmve" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_05JellyBees.wav" id="26_rfq03"]

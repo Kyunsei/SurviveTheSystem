@@ -16,7 +16,7 @@
 [ext_resource type="Script" uid="uid://cb1dy5r8oilmj" path="res://Simulationv0.4/world/nav_world.gd" id="19_b6eqs"]
 [ext_resource type="Resource" uid="uid://mof1rmq2uyjb" path="res://navworld_grid_planet2.res" id="20_v6pyb"]
 [ext_resource type="Script" uid="uid://e74p4wr55k8i" path="res://Simulationv0.4/settings_player/settings.gd" id="22_gucog"]
-[ext_resource type="Script" path="res://Simulationv0.4/world/ambiantsound.gd" id="23_io361"]
+[ext_resource type="Script" uid="uid://cgatnf7j5s7cu" path="res://Simulationv0.4/world/ambiantsound.gd" id="23_io361"]
 [ext_resource type="AudioStream" uid="uid://cdwjs0s7bu1sg" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_06Atmos.wav" id="24_44778"]
 [ext_resource type="AudioStream" uid="uid://cqo7km3joeoe5" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_02Sheep.wav" id="25_8n0rx"]
 [ext_resource type="AudioStream" uid="uid://btywbeiwsbmve" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_05JellyBees.wav" id="26_yfn0q"]
@@ -55,9 +55,8 @@ cell_size = 0.1
 agent_height = 1.0
 agent_radius = 0.1
 
-[node name="NewSimulationManager" type="Node" unique_id=1440062817 node_paths=PackedStringArray("player_spawn", "world", "alifemanager", "render_manager", "playercontrol")]
+[node name="NewSimulationManager" type="Node" unique_id=1440062817 node_paths=PackedStringArray("world", "alifemanager", "render_manager", "playercontrol")]
 script = ExtResource("1_8hnqw")
-player_spawn = NodePath("")
 world = NodePath("World")
 alifemanager = NodePath("AlifeManager")
 render_manager = NodePath("RendererManager")
@@ -121,7 +120,6 @@ alifemanager = NodePath("../../AlifeManager")
 camera = NodePath("DebugCamera3D")
 planet_radius = 200.0
 show_key_hints = false
-starting_credits = 50.0
 hitbox_show_time = 0.1
 eat_circle_radius = 12.0
 
@@ -131,12 +129,11 @@ current = true
 script = ExtResource("17_so0ip")
 follow_height_offset = 1.5
 
-[node name="NetSession" type="Node" parent="." unique_id=894049463 node_paths=PackedStringArray("alifemanager", "sim_manager", "controller", "spawn_point")]
+[node name="NetSession" type="Node" parent="." unique_id=894049463 node_paths=PackedStringArray("alifemanager", "sim_manager", "controller")]
 script = ExtResource("18_co1x3")
 alifemanager = NodePath("../AlifeManager")
 sim_manager = NodePath("..")
 controller = NodePath("../Control/PlayerControl")
-spawn_point = NodePath("")
 snapshot_rate = 45.0
 interest_radius = 80.0
 max_agents_per_snapshot = 8000

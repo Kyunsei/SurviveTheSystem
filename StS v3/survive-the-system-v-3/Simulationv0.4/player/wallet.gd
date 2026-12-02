@@ -8,7 +8,7 @@ extends RefCounted
 ## A new player starts with starting_credits (set by PlayerController).
 ## When a played character dies, its credits drop as a MONEY item (PlayerController).
 
-static var starting_credits := 4000.0
+static var starting_credits := 0.0
 static var _by_peer := {}                    # host / solo: peer -> credits
 static var _mine := 0.0                      # client: our credits, sent by the host
 ## The node that sends a client its credits (the PlayerController, same path everywhere).
