@@ -35,7 +35,11 @@ static var planet_left := {}
 static var victory_shown := false
 static var cargo_from := ""                   # the scene it was taken from (left out of its save)
 
-const SAVE_PATH := "user://save.dat"
+## The save file of the game being played: one per mode, they never touch each other.
+const SAVE_FILES := {"play": "user://save.dat", "survival": "user://save_survival.dat"}
+static var slot := "play"
+static func save_path() -> String:
+	return SAVE_FILES.get(slot, "user://save.dat")
 const SAVE_VERSION := 1
 
 
@@ -165,9 +169,11 @@ static func apply_values(sp, i: int, vals: Dictionary) -> void:
 
 # --- On disk -----------------------------------------------------------------------------
 
-## Writes everything to SAVE_PATH (host / solo). Compressed; objects (resources...) are
+## Writes everything to save_path() (host / solo). Compressed; objects (resources...) are
 ## left out: only plain data is saved.
 static func write_disk() -> void:
+	if not persistent:
+		return                                    # creative: never saved
 	var d := {
 		"version": SAVE_VERSION,
 		"worlds": worlds,
@@ -184,27 +190,27 @@ static func write_disk() -> void:
 		"planet_left": planet_left,
 		"victory_shown": victory_shown,
 	}
-	var f := FileAccess.open_compressed(SAVE_PATH, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	var f := FileAccess.open_compressed(save_path(), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if f == null:
-		push_warning("SceneMemory: can't write %s (%s)" % [SAVE_PATH, error_string(FileAccess.get_open_error())])
+		push_warning("SceneMemory: can't write %s (%s)" % [save_path(), error_string(FileAccess.get_open_error())])
 		return
 	f.store_var(_plain(d), false)
 	f.close()
 	print("SceneMemory: saved to disk (%d worlds)" % worlds.size())
 
 
-## Reads SAVE_PATH, if there is one (at game start).
+## Reads save_path(), if there is one (at game start).
 static func load_disk() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
+	if not FileAccess.file_exists(save_path()):
 		return
-	var f := FileAccess.open_compressed(SAVE_PATH, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	var f := FileAccess.open_compressed(save_path(), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if f == null:
-		push_warning("SceneMemory: can't read %s" % SAVE_PATH)
+		push_warning("SceneMemory: can't read %s" % save_path())
 		return
 	var d = f.get_var(false)
 	f.close()
 	if not (d is Dictionary) or d.get("version", 0) != SAVE_VERSION:
-		push_warning("SceneMemory: %s is from another version: ignored" % SAVE_PATH)
+		push_warning("SceneMemory: %s is from another version: ignored" % save_path())
 		return
 	worlds = d.get("worlds", {})
 	players = {}
@@ -244,6 +250,24 @@ static func continue_path() -> String:
 static func reset(tree: SceneTree, reload := true) -> void:
 	if _is_client(tree):
 		return
+	clear_memory()
+	if persistent and FileAccess.file_exists(save_path()):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path()))
+	print("SceneMemory: reset")
+	var root := tree.current_scene
+	if not reload or root == null or root.scene_file_path == "" \
+			or _find(root, "AlifeManager") == null:
+		return
+	_saved_root = root.get_instance_id()          # its closing must not save it again
+	var net := tree.root.get_node_or_null("Network")
+	if net != null:
+		net.change_scene(root.scene_file_path)    # everyone reloads it
+	else:
+		tree.reload_current_scene.call_deferred()
+
+
+## Everything kept in memory forgotten (not the save file).
+static func clear_memory() -> void:
 	worlds.clear()
 	players.clear()
 	collector = {}
@@ -258,19 +282,60 @@ static func reset(tree: SceneTree, reload := true) -> void:
 	ReplayRecorder.clear_all()
 	Wallet._by_peer.clear()
 	Wallet._bank_by_peer.clear()
-	if FileAccess.file_exists(SAVE_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
-	print("SceneMemory: reset")
-	var root := tree.current_scene
-	if not reload or root == null or root.scene_file_path == "" \
-			or _find(root, "AlifeManager") == null:
-		return
-	_saved_root = root.get_instance_id()          # its closing must not save it again
+	_saved_root = 0
+
+
+# --- Game modes (main menu) ---------------------------------------------------------------
+## Play and Survival: two separate games, each with its own save file (SAVE_FILES).
+## Creative: never saved (neither save is touched).
+
+static var persistent := true                 # false = creative: write_disk does nothing
+static var creative := false                  # (readable by the game: free items, no death...)
+
+
+## "Play": the Play game where it was left, or a new one at new_scene if it has no save.
+static func play_continue(tree: SceneTree, new_scene: String) -> void:
+	_open_slot(tree, "play", new_scene)
+
+
+## "Survival": the Survival game where it was left, or a new one at new_scene.
+static func play_survival(tree: SceneTree, new_scene: String) -> void:
+	_open_slot(tree, "survival", new_scene)
+
+
+## A NEW game in that slot ("play" / "survival"): its save is erased, the other one kept.
+static func play_new(tree: SceneTree, which: String, new_scene: String) -> void:
+	creative = false
+	persistent = true
+	slot = which
+	reset(tree, false)                            # erases THIS slot's file only
+	_go(tree, new_scene)
+
+
+## "Creative": a fresh world that is never saved.
+static func play_creative(tree: SceneTree, scene: String) -> void:
+	creative = true
+	persistent = false
+	clear_memory()
+	_go(tree, scene)
+
+
+static func _open_slot(tree: SceneTree, which: String, new_scene: String) -> void:
+	creative = false
+	persistent = true
+	slot = which
+	clear_memory()
+	load_disk()                                   # this slot's save, as it is on disk
+	var path := continue_path()
+	_go(tree, path if path != "" else new_scene)
+
+
+static func _go(tree: SceneTree, path: String) -> void:
 	var net := tree.root.get_node_or_null("Network")
 	if net != null:
-		net.change_scene(root.scene_file_path)    # everyone reloads it
+		net.change_scene(path)
 	else:
-		tree.reload_current_scene.call_deferred()
+		tree.change_scene_to_file(path)
 
 
 static func _is_client(tree: SceneTree) -> bool:

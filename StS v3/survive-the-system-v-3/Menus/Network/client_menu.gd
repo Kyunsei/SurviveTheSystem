@@ -163,14 +163,25 @@ func _on_button_pressed() -> void:
 
 
 func _on_button_2_pressed() -> void:
-	get_tree().change_scene_to_file("res://Simulationv0.4/world/Creative/new_simulation_manager.tscn")
+	#get_tree().change_scene_to_file("res://Simulationv0.4/world/Creative/new_simulation_manager.tscn")
+	SceneMemory.play_creative(get_tree(), creative_scene)        # never saved
 
 
-func _on_creative_debug_2_pressed() -> void:
-	var path := SceneMemory.continue_path()
+## Where a new game starts.
+@export_file("*.tscn") var new_game_scene := "res://Simulationv0.4/world/cat_station/main_cat_station.tscn"
+## Where creative mode starts (can be the same scene).
+@export_file("*.tscn") var creative_scene := "res://Simulationv0.4/world/cat_station/main_cat_station.tscn"
+@export_file("*.tscn") var survival_scene := "res://Simulationv0.4/world/cat_station/main_cat_station.tscn"
+
+
+func _on_creative_debug_2_pressed() -> void:	
+	
+	SceneMemory.play_continue(get_tree(), new_game_scene)        # the save, or a new game
+
+	'var path := SceneMemory.continue_path()
 	if path == "":
 		path = "res://Simulationv0.4/world/cat_station/main_cat_station.tscn"   # new game
-	Network.change_scene(path)
+	Network.change_scene(path)'
 
 
 func _on_reset_pressed() -> void:
@@ -179,4 +190,5 @@ func _on_reset_pressed() -> void:
 
 
 func _on_survival_pressed() -> void:
-		get_tree().change_scene_to_file("res://Simulationv0.4/world/survival/main_survival.tscn")
+	#get_tree().change_scene_to_file("res://Simulationv0.4/world/survival/main_survival.tscn")
+	SceneMemory.play_survival(get_tree(), survival_scene)
