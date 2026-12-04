@@ -47,8 +47,8 @@ var lose_range := 15.0                    # aborts the charge if the prey gets t
 var charge_time := 0.5                    # the "tell": REAL seconds standing still before dashing
 										  # (always 0.5 s on the clock, even when the game freezes)
 var dash_speed := 100.0                   # units / s
-var dash_distance := 16.0                 # straight-line length of the dash
-var catch_radius := 2                   # how close a prey must be during the dash to be hit
+var dash_distance := 20.0                 # straight-line length of the dash
+var catch_radius := 0.9                   # how close a prey must be during the dash to be hit
 var dash_damage := 50.0                   # health a dash takes from the prey it hits
 var recover_time := 1.0                   # seconds out of breath after a dash (hit or miss)
 var hunt_corpses := true                  # corpses are eaten (walked to, no dash; first choice)
@@ -81,7 +81,7 @@ var gravity := 20.0                       # falling off a ledge (units / s²)
 
 func _init() -> void:
 	photosynthesis_on = false
-	init_size = 5.5
+	init_size = 1.5
 	species_name = "SPIDERCRAB"
 	sprite =preload("res://Alife/animal/Spider/Spidercrab.png")
 	hframes = 1
@@ -94,20 +94,20 @@ func _init() -> void:
 	#LIFECYCLE/DUP
 	duplication_range = 1
 	seed_energy = 1000
-	seed_biomass = 200
-	max_life_cycle = 0
+	seed_biomass = 100
+	max_life_cycle = 4
 	growth_cost = [1000,1000,1000,1000,1000] #Should be size of max_life+1
 	growth_rate = 2
 
 	#food part
 	prey_species = ["BUGSHEEP", "CATRONAUTE"]
-	prey_affinity = [1.0, 0.4]                   # cats attract much less than sheep
+	prey_affinity = [1.0, 0.6]                   # cats attract much less than sheep
 
 	#Hunger: hunts below hunt_start_energy, keeps hunting until hunt_stop_energy.
 	# hunt_stop_energy must stay above the duplication energy (5 * seed_energy = 5000),
 	# or adults stop eating before they can reproduce
-	hunt_start_energy = 1000.0
-	hunt_stop_energy = 1200.0
+	hunt_start_energy = 1500.0
+	hunt_stop_energy = 3500.0
 
 	#Flock par
 	#contact par
@@ -279,7 +279,7 @@ func run_chunk_simulation( start: int, end: int,local_id:int, delta: float,dt:fl
 	#--------CORPSE: decays, an adult corpse releases its eggs
 		if alive_array[i] == 0:
 			var b := current_biomass[i]
-			b -= .1 * step
+			b -= 2.0 * step
 			current_biomass[i] = b
 			if b < 0:
 				local_pending_remove_id.append(i)
@@ -648,9 +648,12 @@ func _delta_to(target: int, p: Vector3, offs: PackedInt32Array, ws: Vector3,
 	if target < 0:
 		return Vector3(INF, 0.0, 0.0)
 	var s := offs.bsearch(target, false) - 1
+	if s < 0 or s >= alifemanager.species_array.size():
+		return Vector3(INF, 0.0, 0.0)                # not an agent of this world (e.g. it
+												 # came from another scene as cargo)
 	var local := target - offs[s]
 	var sp = alifemanager.species_array[s]
-	if sp.active_alife_array[local] == 0:
+	if local < 0 or local >= sp.entity_count or sp.active_alife_array[local] == 0:
 		return Vector3(INF, 0.0, 0.0)                # removed
 	if sp.alive_array[local] == 0 and not hunt_corpses:
 		return Vector3(INF, 0.0, 0.0)                # died and corpses aren't hunted
@@ -706,9 +709,7 @@ func _apply_hits() -> void:
 			var vsp = alifemanager.species_array[s]
 			if j >= vsp.entity_count or vsp.active_alife_array[j] == 0 or vsp.alive_array[j] == 0:
 				continue
-			var taken := dash_damage
-			if "damage_reduction" in vsp:
-				taken = maxf(dash_damage - vsp.damage_reduction, 0.0)
+			var taken: float = vsp.reduce_damage(j, dash_damage)   # armour + DNA defence
 			if taken <= 0.0:
 				vsp.shake(j)
 				vsp.on_blocked(j, self, crab)

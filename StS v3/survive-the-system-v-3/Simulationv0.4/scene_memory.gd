@@ -25,6 +25,10 @@ static var cargo: Array = []
 static var delivered := 0.0
 ## Spawners in ONCE mode that already spawned in their world ("scene::node path" -> true).
 static var spawned_once := {}
+## DNA discovered (DnaMachine): boost id -> true. Shared by every player, saved.
+static var dna := {}
+## Biomass each planet had when its world was made (PlanetBiomassBar): scene path -> amount.
+static var planet_start := {}
 static var cargo_from := ""                   # the scene it was taken from (left out of its save)
 
 const SAVE_PATH := "user://save.dat"
@@ -115,7 +119,9 @@ static func apply_player(sp, i: int, peer: int) -> void:
 const _AGENT_SKIP := ["position_array", "active_alife_array", "holding", "held_by", "pilot_id",
 		"current_grid_id", "current_sungrid_id", "floor_y", "parent_id", "color_packed",
 		"current_velocity", "new_velocity", "last_health",
-		"free_indices", "growth_cost", "food_sp_id", "danger_sp_id", "friend_sp_id"]
+		"free_indices", "growth_cost", "food_sp_id", "danger_sp_id", "friend_sp_id",
+		# links to other agents / clocks of the scene it left: meaningless in the next one
+		"hunt_target", "charge_end", "hunt_timer", "hunt_dir", "last_action"]
 
 
 ## Agent i of sp, as a Dictionary: array name -> its value (every per-agent packed array of
@@ -169,6 +175,8 @@ static func write_disk() -> void:
 		"cargo": cargo,
 		"delivered": delivered,
 		"spawned_once": spawned_once,
+		"dna": dna,
+		"planet_start": planet_start,
 	}
 	var f := FileAccess.open_compressed(SAVE_PATH, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if f == null:
@@ -201,6 +209,8 @@ static func load_disk() -> void:
 	cargo = d.get("cargo", [])
 	delivered = d.get("delivered", 0.0)
 	spawned_once = d.get("spawned_once", {})
+	dna = d.get("dna", {})
+	planet_start = d.get("planet_start", {})
 	Wallet.set_credits(1, d.get("credits", Wallet.starting_credits))
 	Wallet.set_bank(1, d.get("bank", 0.0))
 	print("SceneMemory: loaded from disk (%d worlds, last scene %s)" % [worlds.size(), last_scene])
@@ -233,6 +243,9 @@ static func reset(tree: SceneTree, reload := true) -> void:
 	cargo.clear()
 	delivered = 0.0
 	spawned_once.clear()
+	dna.clear()
+	planet_start.clear()
+	ReplayRecorder.clear_all()
 	Wallet._by_peer.clear()
 	Wallet._bank_by_peer.clear()
 	if FileAccess.file_exists(SAVE_PATH):

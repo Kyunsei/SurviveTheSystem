@@ -366,14 +366,43 @@ func control_velocity(pl: Pilot, i: int, p: Vector3, floor_h: float, delta: floa
 	var v: Vector3
 	if pl.dash_left > 0.0:
 		var d := dir if dir.length_squared() > 1e-6 else pl.facing
-		v = Vector3(d.x, 0.0, d.z).normalized() * control_speed * dash_multiplier
+		v = Vector3(d.x, 0.0, d.z).normalized() * control_speed_of(i) * dash_multiplier
 	else:
 		var sprint := sprint_multiplier if pl.input.is_held(PlayerInput.SPRINT) \
 				and control_actions & PlayerInput.SPRINT != 0 else 1.0
-		v = dir * control_speed * sprint
+		v = dir * control_speed_of(i) * sprint
 	if vertical:
 		v.y = pilot_vertical(pl, p.y, delta, floor_h)
 	return v
+
+
+## Move speed of agent i as a player (DNA boost included).
+func control_speed_of(i: int) -> float:
+	return control_speed * DnaBoosts.speed_factor(self, i)
+
+
+## Dash of agent i (DNA boost: longer, more often).
+func dash_time_of(i: int) -> float:
+	return dash_time * DnaBoosts.dash_time_factor(self, i)
+
+
+func dash_cooldown_of(i: int) -> float:
+	return dash_cooldown * DnaBoosts.dash_cooldown_factor(self, i)
+
+
+## Max energy of agent i (DNA boost included).
+func max_energy_of(i: int) -> float:
+	return max_energy + DnaBoosts.energy_bonus(self, i)
+
+
+## Damage that gets through to agent i: its species' armour (damage_reduction) and its DNA
+## defence boost taken off.
+func reduce_damage(i: int, damage: float) -> float:
+	var r := 0.0
+	if "damage_reduction" in self:
+		r = get("damage_reduction")
+	r += DnaBoosts.defense(self, i)
+	return maxf(damage - r, 0.0)
 
 
 ## Jump + gravity of a controlled agent on the floor floor_h (lands on / falls off ledges).
@@ -387,12 +416,21 @@ func pilot_vertical(pl: Pilot, y: float, dt: float, floor_h: float) -> float:
 	else:
 		pl.air_time += dt
 
+	if grounded:
+		pl.set_meta("air_jumped", false)
+
 	# Jump: pressed recently (buffer) + on the floor or just left it (coyote)
 	if can_jump and pl.jump_buffer > 0.0 and pl.air_time <= coyote_time:
 		pl.vy = 2.0 * jump_height / time_to_jump_apex
 		pl.jump_buffer = 0.0
 		pl.air_time = coyote_time + 1.0     # no second jump in the air
 		grounded = false
+	elif can_jump and pl.jump_buffer > 0.0 and not grounded \
+			and DnaBoosts.has(self, pl.index, DnaBoosts.DOUBLE_JUMP) \
+			and not pl.get_meta("air_jumped", false):
+		pl.vy = 2.0 * jump_height / time_to_jump_apex   # DNA boost: one more jump in the air
+		pl.jump_buffer = 0.0
+		pl.set_meta("air_jumped", true)
 
 	# Gravity: stronger when falling, or when the key was released early
 	if not grounded:

@@ -1094,7 +1094,7 @@ func _update_energy_bar() -> void:
 		return
 
 	var i := controlled_index
-	var ratio := clampf(sp.current_energy_array[i] / sp.max_energy, 0.0, 1.0)
+	var ratio := clampf(sp.current_energy_array[i] / sp.max_energy_of(i), 0.0, 1.0)
 	_bar_fill.size.x = energy_bar_size.x * ratio
 	_bar_fill.color = Color.RED.lerp(Color.GREEN, ratio)
 

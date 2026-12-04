@@ -279,9 +279,7 @@ func Build_and_remove_pendings():
 ## the hit flash and sound, death at 0.
 func _prick(vsp, j: int, k: int) -> void:
 	_push_away(vsp, j, k)
-	var taken := spike_damage
-	if "damage_reduction" in vsp:
-		taken = maxf(spike_damage - vsp.damage_reduction, 0.0)
+	var taken: float = vsp.reduce_damage(j, spike_damage)   # armour + DNA defence
 	if taken <= 0.0:
 		vsp.shake(j)                           # armour: no damage, it just shakes
 		return

@@ -97,6 +97,7 @@ var _was_client := false                      # we joined someone (cleared on le
 # Client prediction of our own agent
 var _pred: Pilot = null                       # local copy of our pilot (never in PilotSystem)
 var _pred_on := false
+var own_boosts := 0                           # client: our DNA boosts (Network.send_boosts)
 var _pred_pos := Vector3.ZERO                 # predicted position (corrected at once)
 var _pred_floor := 0.0
 var _pred_vel := Vector3.ZERO
@@ -312,6 +313,7 @@ func host_player_joined(peer_id: int) -> void:
 		sp.current_life_state[i] = sp.max_life_cycle
 		sp.current_energy_array[i] = sp.max_energy * 0.8
 	SceneMemory.apply_player(sp, i, peer_id)  # its stats from the last scene (if it travelled)
+	(func(): DnaBoosts.send(sp, i)).call_deferred()   # its DNA boosts to its client (once it has a pilot)
 	var pl := pilots.add_pilot(sp, i, peer_id)
 	if pl == null:
 		return
@@ -1111,8 +1113,8 @@ func _predict(inp: PlayerInput, delta: float) -> void:
 	if inp.pressed & PlayerInput.JUMP & mask != 0:
 		pl.jump_buffer = pilots.jump_buffer_time
 	if inp.pressed & PlayerInput.DASH & mask != 0 and pl.dash_cd <= 0.0:
-		pl.dash_cd = sp.dash_cooldown
-		pl.dash_left = sp.dash_time
+		pl.dash_cd = sp.dash_cooldown_of(l)
+		pl.dash_left = sp.dash_time_of(l)
 	var f := Vector3(inp.move.x, 0.0, inp.move.y)
 	if f.length_squared() > 1e-6:
 		pl.facing = f.normalized()
@@ -1121,6 +1123,8 @@ func _predict(inp: PlayerInput, delta: float) -> void:
 	var hg: HeightGrid = sp.height_grid if "height_grid" in sp else null
 	var p := _pred_pos
 	var fl = _pred_floor if hg != null else sp.ground_y
+	if "boosts" in sp and l < sp.boosts.size():
+		sp.boosts[l] = own_boosts             # our DNA boosts (speed, dash, double jump)
 	var v: Vector3 = sp.control_velocity(pl, l, p, fl, delta)
 	var q := p + v * delta
 	q = WorldWrap.wrap_into(q)
@@ -1221,7 +1225,7 @@ func _host_apply_client_moves() -> void:
 
 		var cur: Vector3 = sp.position_array[i]
 		var d := _near(pl.net_pos, cur) - cur
-		var top: float = sp.control_speed * maxf(sp.sprint_multiplier, sp.dash_multiplier)
+		var top: float = sp.control_speed_of(i) * maxf(sp.sprint_multiplier, sp.dash_multiplier)
 		var allowed := top * elapsed * 1.5 + move_tolerance
 		var ok := Vector2(d.x, d.z).length() <= allowed
 		var why := "" if ok else "too fast: moved %.2f, allowed %.2f in %.3f s" % [

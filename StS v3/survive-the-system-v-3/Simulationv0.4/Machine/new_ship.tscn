@@ -521,12 +521,6 @@ species = "VOID_VACUUM"
 price = 2000
 metadata/_custom_type_script = "uid://uf8c3cna17u1"
 
-[sub_resource type="Resource" id="Resource_bdjmg"]
-script = ExtResource("6_1fbfh")
-species = "POWER_FRUIT"
-price = 100
-metadata/_custom_type_script = "uid://uf8c3cna17u1"
-
 [sub_resource type="Resource" id="Resource_6mgce"]
 script = ExtResource("6_1fbfh")
 species = "CLAWS"
@@ -694,5 +688,5 @@ horizontal_alignment = 0
 
 [node name="machine_shop2" parent="." unique_id=159125158 groups=["navmesh_source"] instance=ExtResource("5_5tkjq")]
 transform = Transform3D(0.9986952, 0, 0.051067352, 0, 1, 0, -0.051067352, 0, 0.9986952, -5.215692, 0.29529715, 8.408731)
-items = Array[ExtResource("6_1fbfh")]([SubResource("Resource_ktuqj"), SubResource("Resource_jdhn5"), SubResource("Resource_ti6kc"), SubResource("Resource_jetiu"), SubResource("Resource_bdjmg"), SubResource("Resource_6mgce")])
+items = Array[ExtResource("6_1fbfh")]([SubResource("Resource_ktuqj"), SubResource("Resource_jdhn5"), SubResource("Resource_ti6kc"), SubResource("Resource_jetiu"), SubResource("Resource_6mgce")])
 follow_tilt = false

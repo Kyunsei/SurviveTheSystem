@@ -28,6 +28,10 @@ signal sold                                   # something sold / emptied from th
 @export var catalog := {"CAT_RATION":10, "VACUUM": 50, "GOLD_VACUUM": 1000, "SEEDBAG": 10,
 "CLAWS": 0, "POWER_FRUIT":0}
 @export var credits_per_biomass := .10        # credits for one unit of biomass
+## DNA fruits (DnaBoosts): one line per boost, shown "???" until its DNA is discovered at
+## the DnaMachine. Needs the DNA_FRUIT species in the codex.
+@export var sell_dna_fruits := true
+@export var dna_fruit_price := 150
 @export var close_distance_margin := 0.5      # menu closes when you walk out of range
 ## false: a bought item appears in front of the shop. true: straight in your hands.
 @export var spawn_in_hands := false
@@ -68,6 +72,9 @@ func _ready() -> void:
 	machine_name = machine_name if machine_name != "Machine" else "Shop"
 	super()                                       # Machine: follow_view from the parent too
 	_catalog_from_items()
+	if sell_dna_fruits:
+		for id in DnaBoosts.ALL:
+			catalog["DNA_FRUIT:%d" % id] = dna_fruit_price
 	_build_menu()
 
 
@@ -250,7 +257,7 @@ func _after_buy(sname: String) -> void:
 
 ## The purchase itself (solo / host): credits, the new item. Returns true if it worked.
 func _buy_for(sp, i: int, sname: String) -> bool:
-	if not catalog.has(sname):
+	if not catalog.has(sname) or not _available(sname):
 		return false
 	var price: int = catalog[sname]
 	var peer := _peer_of(sp, i)                   # the buyer's own wallet
@@ -638,8 +645,18 @@ func _coin_value(key: String, price: int) -> float:
 	return key.get_slice(":", 1).to_float() if ":" in key else float(price)
 
 
+## A DNA fruit whose DNA isn't discovered yet: not for sale ("???").
+func _available(key: String) -> bool:
+	if key.begins_with("DNA_FRUIT:"):
+		return DnaBoosts.is_unlocked(key.get_slice(":", 1).to_int())
+	return true
+
+
 ## Button text of a catalog entry: "Vacuum", "Money 100".
 func _display_name(key: String) -> String:
+	if key.begins_with("DNA_FRUIT:"):
+		var id := key.get_slice(":", 1).to_int()
+		return DnaBoosts.fruit_name(id) if DnaBoosts.is_unlocked(id) else "???"   # its effect: when eaten
 	var n := _species_of(key).capitalize()
 	return "%s %s" % [n, key.get_slice(":", 1)] if ":" in key else n
 
@@ -670,6 +687,8 @@ func _icon_for(sname: String) -> Texture2D:
 ## Prices and greyed-out buttons follow the credits.
 func _refresh_menu() -> void:
 	_credits_label.text = "Your credits: %d   (1 biomass = %s)" % [roundi(Wallet.mine()), str(credits_per_biomass)]
+	if sell_dna_fruits:
+		_credits_label.text += "\nDNA discovered: %d / %d" % [DnaBoosts.unlocked_count(), DnaBoosts.ALL.size()]
 	# Sell button: what the customer carries (a client gets the text from the host)
 	var st := _remote_sell_text if _remote_menu else _sell_text(_customer_sp, _customer_i)
 	_sell_button.text = st
@@ -682,5 +701,9 @@ func _refresh_menu() -> void:
 			continue
 		var sname: String = b.get_meta("species")
 		var price: int = catalog[sname]
-		b.text = "%s   —   %d" % [_display_name(sname), price]
-		b.disabled = Wallet.mine() < price
+		if _available(sname):
+			b.text = "%s   —   %d" % [_display_name(sname), price]
+			b.disabled = Wallet.mine() < price
+		else:
+			b.text = "???   —   bring its DNA to the DNA machine"
+			b.disabled = true

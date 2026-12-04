@@ -9,6 +9,8 @@ class_name ALIFE_CATRONAUTE
 ## Biggest size each cat can pick up: an item of size s needs carrying power >= ceil(s).
 ## (power 1: size up to 1.0 / power 2: up to 2.0 ...). See AlifeManager.pick_up.
 var carrying_power := PackedInt32Array()
+## DNA boosts of each cat (bits, see DnaBoosts): eaten DNA fruits. A new cat has none.
+var boosts := PackedInt32Array()
 ## Damage of one attack: each agent hit loses this much health.
 var strength := PackedFloat32Array()
 ## Height of the surface under each cat, looked up in height_grid every tick.
@@ -31,7 +33,7 @@ func _init() -> void:
 	vframes=1
 	colour = Color(0.655, 0.154, 0.226, 1.0)
 
-	max_energy = 100
+	max_energy = 200
 	max_speed = 12. #WIP might not work as intended
 
 	#LIFECYCLE/DUP
@@ -73,7 +75,7 @@ func _init() -> void:
 	"land_item": preload("uid://bjfnr7ydej47f"),
 	"dash": preload("uid://db82k3onoajt6"),
 	"eat" : [preload("uid://dwn65entvgo36"), preload("uid://be2dyyd8785wq"), preload("uid://dsbgechxs50pb")],
-	"death" : preload("uid://v8mx2xwynwpb")
+	"death" : preload("uid://d25j74hg27ow2")
 	}
 	sound_volumes = {"attack": -12}
 # ---- Stats --------------------------------------------------------------------------
@@ -83,6 +85,7 @@ func _init_alife_par():
 	carrying_power = []
 	strength = []
 	floor_y = []
+	boosts = []
 
 
 ## Same as every species, then the stats of the new cat.
@@ -100,6 +103,9 @@ func Build_New_Life(pos: Vector3, e: float = seed_energy, lc := 0, col := Color(
 		carrying_power[i] = base_carrying_power
 		strength[i] = base_strength
 		floor_y[i] = ground_y
+	if i >= boosts.size():                   # (also older saves: no boosts array yet)
+		boosts.resize(i + 1)
+	boosts[i] = 0
 
 
 ## Asked by AlifeManager.pick_up: can cat i lift this item?
@@ -210,9 +216,10 @@ func run_chunk_simulation( start: int, end: int,local_id:int,delta:float, dt: fl
 				new_v = Vector3(randf_range(-1, 1), 0.0, randf_range(-1, 1)) # small nudge
 
 	#--------maintain cost
-		_energy += -.010 * step                      # 2 energy / s
+		_energy += -.10 * step                      # 2 energy / s
 
 	#--------DEATH: starving (energy at 0) costs health; no health left = dead
+		_energy = minf(_energy, max_energy_of(i))   # full (DNA: a bigger belly)
 		_energy = starve(i, _energy, step)
 		if current_health[i] <= 0.0:
 			alive_array[i] = 0

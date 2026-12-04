@@ -283,7 +283,9 @@ const _CARGO_SKIP := ["position_array", "active_alife_array", "holding", "held_b
 		"current_grid_id", "current_sungrid_id", "floor_y", "parent_id", "color_packed",
 		"current_velocity", "new_velocity", "last_health",
 		# not per agent (only the same length by chance)
-		"free_indices", "growth_cost", "food_sp_id", "danger_sp_id", "friend_sp_id"]
+		"free_indices", "growth_cost", "food_sp_id", "danger_sp_id", "friend_sp_id",
+		# links to other agents / clocks of the scene it left: meaningless in the next one
+		"hunt_target", "charge_end", "hunt_timer", "hunt_dir", "last_action"]
 
 
 ## Leaving: every agent in the ship -> SceneMemory.cargo (its place in the ship, its values).

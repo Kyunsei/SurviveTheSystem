@@ -33,6 +33,7 @@ func _init():
 	build_species(ALIFE_POWER_FRUIT.new())
 	build_species(ALIFE_SEEDBAG.new())
 	build_species(ALIFE_MONEY.new())
+	build_species(ALIFE_DNA_FRUIT.new())
 
 
 

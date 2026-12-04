@@ -309,9 +309,7 @@ func _crush_now(am: AlifeManager) -> void:
 
 
 func _hurt(sp, j: int) -> void:
-	var taken := crush_damage
-	if "damage_reduction" in sp:
-		taken = maxf(crush_damage - sp.damage_reduction, 0.0)
+	var taken: float = sp.reduce_damage(j, crush_damage)   # armour + DNA defence
 	if taken <= 0.0:
 		sp.shake(j)
 		return
@@ -352,6 +350,6 @@ func _net_lift(p: Vector3, s: int) -> void:
 		target.global_position = p
 		_publish_floor()                          # our own agent (prediction) stands on it too
 	if s != state:
-		state = s #as State
+		state = s # as State
 		_update_ride()
 		_update_label()

@@ -1,0 +1,16 @@
+[gd_scene format=3 uid="uid://detjtew0b2tek"]
+
+[ext_resource type="Script" uid="uid://dce5ghxykeapg" path="res://Simulationv0.4/Machine/dna_machine.gd" id="1_6q05b"]
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_eg1w5"]
+
+[node name="DNA_machine" type="Node3D" unique_id=1784201092]
+script = ExtResource("1_6q05b")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1457915018]
+transform = Transform3D(0.7574162, 0.6529324, 0, -0.6529324, 0.7574162, 0, 0, 0, 1, -0.483971, 0.9584342, 0)
+mesh = SubResource("CylinderMesh_eg1w5")
+
+[node name="MeshInstance3D2" type="MeshInstance3D" parent="." unique_id=1948495650]
+transform = Transform3D(0.68557996, -0.72799736, 0, 0.72799736, 0.68557996, 0, 0, 0, 1, 0.45861995, 0.9584342, 0)
+mesh = SubResource("CylinderMesh_eg1w5")

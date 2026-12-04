@@ -426,8 +426,8 @@ func _interact_target(pl: Pilot) -> Array:
 func _dash(pl: Pilot) -> void:
 	if pl.dash_cd > 0.0:
 		return
-	pl.dash_cd = pl.species.dash_cooldown
-	pl.dash_left = pl.species.dash_time
+	pl.dash_cd = pl.species.dash_cooldown_of(pl.index)   # (DNA boost: shorter)
+	pl.dash_left = pl.species.dash_time_of(pl.index)     # (DNA boost: longer)
 	dashed.emit(pl)
 
 
@@ -640,9 +640,7 @@ func _attack(pl: Pilot) -> void:
 		var hsp = h[0]
 		var j: int = h[1]
 		var before: float = hsp.current_health[j]
-		var taken := damage
-		if "damage_reduction" in hsp:
-			taken = maxf(damage - hsp.damage_reduction, 0.0)   # armour: flat reduction
+		var taken: float = hsp.reduce_damage(j, damage)   # armour + DNA defence
 		if taken <= 0.0:
 			# Armour: no damage, no red flash: it shakes (and e.g. a tree drops fruits)
 			hsp.shake(j)

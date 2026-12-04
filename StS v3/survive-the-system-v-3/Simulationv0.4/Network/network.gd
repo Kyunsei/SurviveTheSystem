@@ -161,6 +161,103 @@ func _hello(protocol: int, pname: String, scene := "") -> void:
 		_pending.append(id)                   # welcomed once our scene is ready (accept_pending)
 
 
+## Host: the DNA discovered to every client.
+func sync_dna() -> void:
+	if is_host():
+		for peer in players.keys():
+			if peer != 1:
+				_dna.rpc_id(peer, SceneMemory.dna)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _dna(d: Dictionary) -> void:
+	SceneMemory.dna = d
+
+
+## Host: player `peer`'s DNA boosts (its client predicts its moves with them).
+func send_boosts(peer: int, mask: int) -> void:
+	if peer == multiplayer.get_unique_id() or not is_host():
+		return
+	if players.has(peer):
+		_boosts.rpc_id(peer, mask)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _boosts(mask: int) -> void:
+	if session != null:
+		session.own_boosts = mask
+
+
+## A short message in the middle of player `peer`'s screen (0 = everyone). Host / solo.
+func toast(peer: int, text: String) -> void:
+	print("TOAST: %s" % text)
+	var me := multiplayer.get_unique_id()
+	if is_host():
+		if peer == 0:
+			_toast.rpc(text)
+		elif peer != me:
+			_toast.rpc_id(peer, text)
+			return
+	_show_toast(text)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _toast(text: String) -> void:
+	_show_toast(text)
+
+
+## Toasts (DNA, boosts...): their height on the screen (0 = top, 0.5 = middle) and size.
+var toast_height := 0.32
+var toast_font_size := 14
+var _toast_layer: CanvasLayer = null
+var _toast_label: Label = null
+var _toast_tween: Tween = null
+
+func _show_toast(text: String) -> void:
+	if _toast_layer == null:
+		_toast_layer = CanvasLayer.new()
+		_toast_layer.layer = 115
+		add_child(_toast_layer)
+		# A line across the screen at toast_height (0 = top, 0.5 = middle): above the
+		# player (who is in the middle), the message centered on it
+		var center := CenterContainer.new()
+		center.anchor_left = 0.0
+		center.anchor_right = 1.0
+		center.anchor_top = toast_height
+		center.anchor_bottom = toast_height
+		center.grow_vertical = Control.GROW_DIRECTION_BOTH
+		center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_toast_layer.add_child(center)
+		var panel := PanelContainer.new()
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.05, 0.08, 0.1, 0.8)
+		style.border_color = Color(0.5, 1.0, 0.6)
+		style.set_border_width_all(1)
+		style.set_corner_radius_all(6)
+		style.content_margin_left = 10
+		style.content_margin_right = 10
+		style.content_margin_top = 4
+		style.content_margin_bottom = 4
+		panel.add_theme_stylebox_override("panel", style)
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		center.add_child(panel)
+		_toast_label = Label.new()
+		_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_toast_label.add_theme_font_size_override("font_size", toast_font_size)
+		_toast_label.add_theme_color_override("font_color", Color(0.85, 1.0, 0.85))
+		panel.add_child(_toast_label)
+	_toast_label.text = text
+	_toast_layer.visible = true
+	var panel: Control = _toast_label.get_parent()
+	panel.modulate.a = 1.0
+	if _toast_tween != null:
+		_toast_tween.kill()
+	_toast_tween = create_tween()
+	_toast_tween.tween_interval(2.5)
+	_toast_tween.tween_property(panel, "modulate:a", 0.0, 0.5)
+	_toast_tween.tween_callback(func(): _toast_layer.visible = false)
+
+
 ## Host: the total delivered (DeliveryBar) to every client.
 func sync_delivered() -> void:
 	if is_host():
@@ -184,6 +281,7 @@ func accept_pending() -> void:
 			continue                          # left meanwhile
 		_welcome.rpc_id(id, session.scene_path())
 		_delivered.rpc_id(id, SceneMemory.delivered)   # the delivery bar
+		_dna.rpc_id(id, SceneMemory.dna)         # DNA discovered (shop, machine)
 		session.host_player_joined(id)        # spawns its agent, then calls assign()
 	_pending.clear()
 

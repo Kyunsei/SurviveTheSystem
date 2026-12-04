@@ -20,7 +20,7 @@ func init():
 	world.init()
 	alifemanager.init()
 	running = true
-
+	add_child(PlanetBiomassBar.new())          # biomass left on the planet (top of the screen)
 	if show_loading_screen:
 		_loading = LoadingScreen.new()
 		add_child(_loading)
