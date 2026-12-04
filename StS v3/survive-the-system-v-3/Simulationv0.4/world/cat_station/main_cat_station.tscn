@@ -193,7 +193,7 @@ visible = false
 mesh = SubResource("CylinderMesh_6fiqk")
 
 [node name="returnspot" type="Node3D" parent="SPAWNERS" unique_id=2092513968]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 203.53917, 56.49721, 138.96208)
+transform = Transform3D(-0.41972134, 0, 0.90765303, 0, 1, 0, -0.90765303, 0, -0.41972134, 203.53917, 56.49721, 138.96208)
 
 [node name="Navigation" type="Node" parent="." unique_id=523610425]
 
