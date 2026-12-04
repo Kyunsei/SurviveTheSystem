@@ -307,6 +307,7 @@ count_every = 0.2
 
 [node name="ReplayRecord" type="Node" parent="." unique_id=1329024345]
 script = ExtResource("29_gpwok")
+recording = false
 record_every = 10.0
 static_every = 10
 camera_height_ratio = 0.4
