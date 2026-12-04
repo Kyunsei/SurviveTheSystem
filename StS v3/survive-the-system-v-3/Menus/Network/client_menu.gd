@@ -175,3 +175,7 @@ func _on_creative_debug_2_pressed() -> void:
 func _on_reset_pressed() -> void:
 	SceneMemory.reset(get_tree())
 	pass # Replace with function body.
+
+
+func _on_survival_pressed() -> void:
+		get_tree().change_scene_to_file("res://Simulationv0.4/world/survival/main_survival.tscn")

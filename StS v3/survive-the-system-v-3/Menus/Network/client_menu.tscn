@@ -221,6 +221,11 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 30
 text = "Creative mode"
 
+[node name="Survival" type="Button" parent="buttonPanel" unique_id=179730306]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "Survival (WIP)"
+
 [node name="ButtonSettings" type="Button" parent="buttonPanel" unique_id=1959454292]
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
@@ -274,6 +279,7 @@ text = "Test Dev"
 [connection signal="pressed" from="ButtonHostGame" to="." method="_on_button_host_game_pressed"]
 [connection signal="pressed" from="buttonPanel/Creative_DEBUG2" to="." method="_on_creative_debug_2_pressed"]
 [connection signal="pressed" from="buttonPanel/Creative_DEBUG" to="." method="_on_button_2_pressed"]
+[connection signal="pressed" from="buttonPanel/Survival" to="." method="_on_survival_pressed"]
 [connection signal="pressed" from="buttonPanel/ButtonSettings" to="." method="_on_button_settings_pressed"]
 [connection signal="pressed" from="buttonPanel/Reset" to="." method="_on_reset_pressed"]
 [connection signal="pressed" from="buttonPanel/ButtonCredits" to="." method="_on_button_credits_pressed"]
