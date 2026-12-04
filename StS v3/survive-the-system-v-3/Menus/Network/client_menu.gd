@@ -148,9 +148,10 @@ func _on_button_host_game_pressed() -> void:
 	$HostGame_menu.show()
 	$HostGame_menu.init()
 
+@onready var settings: SettingsPanel = $Settings   # its path in your menu scene
 
 func _on_button_settings_pressed() -> void:
-	pass # Replace with function body.
+	settings.open_panel()
 
 
 func _on_button_credits_pressed() -> void:

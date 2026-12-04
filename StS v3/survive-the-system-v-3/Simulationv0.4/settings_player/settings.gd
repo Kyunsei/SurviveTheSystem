@@ -12,7 +12,8 @@ extends CanvasLayer
 signal opened
 signal closed
 signal debug_mode_changed(on: bool)
-
+## Its own "Settings" button (top right). Off: open it from your own button (open_panel()).
+@export var show_button := true
 ## Own file: user://settings.cfg belongs to ConfigurationSettings (key bindings).
 const SAVE_PATH := "user://game_settings.cfg"
 
@@ -69,6 +70,7 @@ var _base_sens := 1.0                            # camera's own value = 100 %
 
 
 func _ready() -> void:
+	_button.visible = show_button
 	process_mode = Node.PROCESS_MODE_ALWAYS          # works while the game is paused
 	if layer == 1:
 		layer = 90                                   # same layer as the HUD
