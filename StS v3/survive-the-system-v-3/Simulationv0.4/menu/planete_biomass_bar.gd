@@ -9,7 +9,7 @@ extends CanvasLayer
 
 @export var title := "Planet biomass"
 @export var bar_size := Vector2(320, 12)
-@export var top := 20.0                        # pixels from the top (under the DeliveryBar)
+@export var top := 50.0                        # pixels from the top (under the DeliveryBar)
 @export var fill_color := Color(0.35, 0.75, 1.0)
 @export var low_color := Color(1.0, 0.35, 0.25) # the fill turns this colour as it runs out
 @export var back_color := Color(0, 0, 0, 0.55)
@@ -75,13 +75,19 @@ func _count_now() -> void:
 	if not is_inside_tree() or _am == null:
 		return
 	var total := 0.0
+	var wild := 0.0                                # without the players' characters
 	for sp in _am.species_array:
 		var act: PackedInt32Array = sp.active_alife_array
 		var bio = sp.current_biomass
+		var pid: PackedInt32Array = sp.pilot_id if "pilot_id" in sp else PackedInt32Array()
 		for i in mini(sp.entity_count, act.size()):
 			if act[i] != 0:
-				total += maxf(bio[i], 0.0)
+				var b := maxf(bio[i], 0.0)
+				total += b
+				if i >= pid.size() or pid[i] < 0:
+					wild += b
 	current = total
+	SceneMemory.planet_left[get_tree().current_scene.scene_file_path] = wild   # EndScreen
 	# What the planet had when it was made (first count of this scene, kept and saved)
 	var path := get_tree().current_scene.scene_file_path
 	start = SceneMemory.planet_start.get(path, 0.0)

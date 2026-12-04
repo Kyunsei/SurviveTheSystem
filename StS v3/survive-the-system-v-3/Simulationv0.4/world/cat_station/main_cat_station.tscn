@@ -20,6 +20,7 @@
 [ext_resource type="Script" uid="uid://e74p4wr55k8i" path="res://Simulationv0.4/settings_player/settings.gd" id="14_c2p7u"]
 [ext_resource type="AudioStream" uid="uid://debrk7oj3afyq" path="res://assets/Sounds/SurviveTheSystem_SDH_Sounds_Spaceship_ShipAmbience01_00Complete.wav" id="15_psskn"]
 [ext_resource type="PackedScene" uid="uid://b7qymojkp2c4y" path="res://Simulationv0.4/DEBUG/disclaimer.tscn" id="20_gc7do"]
+[ext_resource type="PackedScene" uid="uid://dt0xejq042bm1" path="res://Simulationv0.4/menu/end_game_screen.tscn" id="21_5ksak"]
 
 [sub_resource type="Resource" id="Resource_601sg"]
 script = ExtResource("12_5pm1s")
@@ -233,3 +234,5 @@ autoplay = true
 layer = 110
 
 [node name="Disclaimer" parent="CanvasLayer" unique_id=1681767638 instance=ExtResource("20_gc7do")]
+
+[node name="EndGameScreen" parent="." unique_id=2013178049 instance=ExtResource("21_5ksak")]

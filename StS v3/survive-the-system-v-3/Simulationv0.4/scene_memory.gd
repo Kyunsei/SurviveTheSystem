@@ -29,6 +29,10 @@ static var spawned_once := {}
 static var dna := {}
 ## Biomass each planet had when its world was made (PlanetBiomassBar): scene path -> amount.
 static var planet_start := {}
+## Biomass left on each planet, players not counted (PlanetBiomassBar): scene path -> amount.
+static var planet_left := {}
+## The victory screen was shown (EndScreen: only once per game).
+static var victory_shown := false
 static var cargo_from := ""                   # the scene it was taken from (left out of its save)
 
 const SAVE_PATH := "user://save.dat"
@@ -177,6 +181,8 @@ static func write_disk() -> void:
 		"spawned_once": spawned_once,
 		"dna": dna,
 		"planet_start": planet_start,
+		"planet_left": planet_left,
+		"victory_shown": victory_shown,
 	}
 	var f := FileAccess.open_compressed(SAVE_PATH, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if f == null:
@@ -211,6 +217,8 @@ static func load_disk() -> void:
 	spawned_once = d.get("spawned_once", {})
 	dna = d.get("dna", {})
 	planet_start = d.get("planet_start", {})
+	planet_left = d.get("planet_left", {})
+	victory_shown = d.get("victory_shown", false)
 	Wallet.set_credits(1, d.get("credits", Wallet.starting_credits))
 	Wallet.set_bank(1, d.get("bank", 0.0))
 	print("SceneMemory: loaded from disk (%d worlds, last scene %s)" % [worlds.size(), last_scene])
@@ -245,6 +253,8 @@ static func reset(tree: SceneTree, reload := true) -> void:
 	spawned_once.clear()
 	dna.clear()
 	planet_start.clear()
+	planet_left.clear()
+	victory_shown = false
 	ReplayRecorder.clear_all()
 	Wallet._by_peer.clear()
 	Wallet._bank_by_peer.clear()

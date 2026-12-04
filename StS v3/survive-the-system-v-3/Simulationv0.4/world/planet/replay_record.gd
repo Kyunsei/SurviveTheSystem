@@ -39,6 +39,37 @@ var frames: Array = []
 static var _store := {}
 
 
+## Set by play_anywhere: the scene to replay once it's loaded.
+static var _replay_on_load := ""
+
+
+## Plays the recording from any scene: here if this scene has one, else the recorded
+## planet is loaded and its replay starts as soon as its world is ready.
+## Returns false if nothing was recorded.
+static func play_anywhere(tree: SceneTree) -> bool:
+	var best := ""
+	var most := 0
+	for path in _store:
+		var n: int = _store[path]["frames"].size()
+		if n > most:
+			most = n
+			best = path
+	if best == "":
+		return false
+	var here := tree.current_scene
+	if here != null and here.scene_file_path == best:
+		for r in tree.get_nodes_in_group("replay_recorders"):
+			r.start_replay()
+			return true
+	_replay_on_load = best
+	var net := tree.root.get_node_or_null("Network")
+	if net != null:
+		net.change_scene(best)
+	else:
+		tree.change_scene_to_file(best)
+	return true
+
+
 ## Forgets every recording (new game).
 static func clear_all() -> void:
 	_store.clear()
@@ -57,6 +88,8 @@ var _cam := Camera3D.new()
 var _hud := CanvasLayer.new()
 var _hud_label := Label.new()
 var _speed := 1.0
+var _pc = null                                # PlayerController: its planet view, off meanwhile
+var _pc_planet := true
 var _env: Environment = null
 var _fog_was := false
 var _vfog_was := false
@@ -64,6 +97,7 @@ var _play_time := 0.0                         # seconds of play recorded
 
 
 func _ready() -> void:
+	add_to_group("replay_recorders")
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_hud.layer = 120
 	_hud.visible = false
@@ -93,6 +127,14 @@ func _process(delta: float) -> void:
 	if replaying:
 		_replay_step(delta)
 		return
+	# Came here to replay (play_anywhere): starts once the world is ready
+	if _replay_on_load != "" and _replay_on_load == _scene_path():
+		if alifemanager == null:
+			alifemanager = _find(get_tree().root, "AlifeManager")
+		if alifemanager != null and alifemanager.world_generated:
+			_replay_on_load = ""
+			start_replay()
+			return
 	if not recording or not _host():
 		return
 	if alifemanager == null:
@@ -188,7 +230,17 @@ func start_replay() -> void:
 		sim_manager.running = false
 	_was_interp = _rman.interpolate
 	_rman.interpolate = false
-	# Flat world, seen from above
+	# Flat world, seen from above: the player's planet view off (it would bend it back)
+	_pc = _find(get_tree().root, "PlayerController")
+	if _pc != null:
+		_pc_planet = _pc.planet_view
+		_pc.planet_view = false
+		_pc._planet_sent = NAN                    # sends the flat world now
+		_pc._update_planet()
+	WorldWrap.visual = false                      # no wrapped copies around the view
+	for sp in alifemanager.species_array:
+		if sp.renderer3D != null:
+			sp.renderer3D.set_wrap_view(false)
 	_planet_r = WorldWrap.planet_radius
 	WorldWrap.planet_radius = 0.0
 	RenderingServer.global_shader_parameter_set("planet_radius", 0.0)
@@ -223,6 +275,12 @@ func stop_replay() -> void:
 	_rman.run_visualisation()                     # the live world drawn again
 	WorldWrap.planet_radius = _planet_r
 	RenderingServer.global_shader_parameter_set("planet_radius", _planet_r)
+	if _pc != null and is_instance_valid(_pc):
+		_pc.planet_view = _pc_planet              # the player's view as it was
+		_pc._planet_sent = NAN
+		_pc._wrap_sent = -1
+		_pc._update_planet()
+		_pc._update_wrap_view()
 	if _env != null:
 		_env.fog_enabled = _fog_was
 		_env.volumetric_fog_enabled = _vfog_was

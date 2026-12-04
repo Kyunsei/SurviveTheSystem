@@ -1,0 +1,127 @@
+[gd_scene format=3 uid="uid://dt0xejq042bm1"]
+
+[ext_resource type="Texture2D" uid="uid://buygphmgtqybj" path="res://World/spaceship/sunflower.png" id="1_ijbvd"]
+[ext_resource type="Script" uid="uid://xgi8qketdafm" path="res://Simulationv0.4/menu/end_game_screen.gd" id="1_sdwti"]
+
+[node name="EndGameScreen" type="Control" unique_id=2013178049 node_paths=PackedStringArray("gameover_screen", "victory_screen")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_sdwti")
+gameover_screen = NodePath("Gameover")
+victory_screen = NodePath("Victory")
+
+[node name="Victory" type="ColorRect" parent="." unique_id=1192294050]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -400.0
+offset_top = -300.0
+offset_right = 400.0
+offset_bottom = 300.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.39710808, 0.31436804, 0.5795762, 1)
+
+[node name="Label" type="Label" parent="Victory" unique_id=228277157]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -256.5
+offset_top = 34.0
+offset_right = 256.5
+offset_bottom = 122.0
+grow_horizontal = 2
+theme_override_font_sizes/font_size = 64
+text = "Congratulations!"
+
+[node name="Label2" type="Label" parent="Victory" unique_id=1293598628]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -387.0
+offset_top = 150.0
+offset_right = 390.0
+offset_bottom = 420.0
+grow_horizontal = 2
+theme_override_font_sizes/font_size = 50
+text = "The Cat Empire has enough resources for the next year!"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="Gameover" type="ColorRect" parent="." unique_id=2113029993]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -400.0
+offset_top = -300.0
+offset_right = 400.0
+offset_bottom = 300.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.17947197, 0.03459836, 0.061915457, 1)
+
+[node name="Label" type="Label" parent="Gameover" unique_id=1037094034]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -256.5
+offset_top = 34.0
+offset_right = 256.5
+offset_bottom = 122.0
+grow_horizontal = 2
+theme_override_font_sizes/font_size = 64
+text = "GAME OVER"
+horizontal_alignment = 1
+
+[node name="Label2" type="Label" parent="Gameover" unique_id=1984060727]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -387.0
+offset_top = 150.0
+offset_right = 390.0
+offset_bottom = 420.0
+grow_horizontal = 2
+theme_override_font_sizes/font_size = 50
+text = "You exhausted all resources. All cat are starving"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="Replay" type="Button" parent="." unique_id=889524041]
+layout_mode = 0
+offset_left = 212.0
+offset_top = 522.0
+offset_right = 501.0
+offset_bottom = 604.0
+theme_override_font_sizes/font_size = 54
+text = "See Replay"
+
+[node name="Continue" type="Button" parent="." unique_id=309566039]
+layout_mode = 0
+offset_left = 614.0
+offset_top = 518.0
+offset_right = 903.0
+offset_bottom = 600.0
+theme_override_font_sizes/font_size = 54
+text = "Continue"
+
+[node name="Sunflower" type="Sprite2D" parent="." unique_id=1965261028]
+position = Vector2(566, 420)
+texture = ExtResource("1_ijbvd")
+
+[connection signal="pressed" from="Replay" to="." method="_on_replay_pressed"]
+[connection signal="pressed" from="Continue" to="." method="_on_continue_pressed"]

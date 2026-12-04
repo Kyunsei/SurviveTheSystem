@@ -6,6 +6,8 @@ extends CanvasLayer
 ## Add it from code (e.g. the sim manager: add_child(DeliveryBar.new())), or as a node.
 
 @export var goal := 10000.0
+## The goal of the bar on screen, readable from anywhere (EndScreen): DeliveryBar.goal_value
+static var goal_value := 10000.0
 @export var title := "Biomass delivered"
 @export var bar_size := Vector2(320, 14)
 @export var top := 10.0                       # pixels from the top of the screen
@@ -21,6 +23,7 @@ var _shown := -1.0
 
 
 func _ready() -> void:
+	goal_value = goal
 	layer = 80                                 # under the HUD's menus and popups
 	_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE)
 	_box.grow_horizontal = Control.GROW_DIRECTION_BOTH

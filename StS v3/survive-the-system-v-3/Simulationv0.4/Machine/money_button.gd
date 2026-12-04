@@ -5,6 +5,9 @@ extends Machine
 ## into the wallet of whoever pressed it.
 ## Make a scene: a Node3D with this script and a mesh child, like any machine.
 
+## Emitted after a cash out (host / solo), once the delivered total is updated (EndScreen).
+signal cashed_out(amount: float)
+
 ## The collector to empty. Empty: the first Collector found in the scene.
 @export var collector: Collector
 ## Credits for one unit in the collector (its "collected" amount, already x its factor).
@@ -74,6 +77,7 @@ func interact(agent_species, agent_index: int, _held_species, _held_index: int) 
 	var amount := col.empty()
 	SceneMemory.delivered += amount                # the DeliveryBar on top of the screen
 	Network.sync_delivered()
+	cashed_out.emit.call_deferred(amount)          # (after the payout below)
 	var credits := amount * credits_per_unit * col.value_mult   # (upgrades: value_mult)
 	if credits <= 0.0:
 		return false
