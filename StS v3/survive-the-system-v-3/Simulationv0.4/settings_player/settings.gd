@@ -111,6 +111,8 @@ func open_panel() -> void:
 	if _window.visible:
 		return
 	_refresh_general()
+	if AudioServer.bus_count != _sound_buses:
+		_fill_sound()                                # buses added since: a slider for each
 	if player != null and player.picker != null:
 		player.picker._tooltip.visible = false       # its _process stops while paused
 	_saved_mouse_mode = Input.mouse_mode
@@ -593,8 +595,24 @@ func _open_remap() -> void:
 
 # --- Sound tab (one volume slider per audio bus) -----------------------------------
 
+var _sound_box: VBoxContainer
+var _sound_buses := -1                           # bus count the sliders were made for
+
 func _build_sound() -> Control:
 	var box := _tab("Sound")
+	_sound_box = box
+	_fill_sound()
+	return box
+
+
+## One slider per audio bus. Rebuilt when the window opens if buses were added since
+## (e.g. by a script, or a bus layout loaded after the game started).
+func _fill_sound() -> void:
+	var box := _sound_box
+	for c in box.get_children():
+		box.remove_child(c)
+		c.queue_free()
+	_sound_buses = AudioServer.bus_count
 	_section(box, "Volume")
 	for i in AudioServer.bus_count:
 		var slider := HSlider.new()
@@ -605,8 +623,7 @@ func _build_sound() -> Control:
 		slider.value = db_to_linear(AudioServer.get_bus_volume_db(i)) * 100.0
 		slider.value_changed.connect(_set_volume.bind(i))
 		_row(box, AudioServer.get_bus_name(i), slider)
-	_note(box, "Add Music / Effects buses in the Audio tab of Godot: they show up here.")
-	return box
+	#_note(box, "Add Music / Effects buses in the Audio tab of Godot: they show up here.")
 
 
 func _set_volume(value: float, bus: int) -> void:

@@ -85,6 +85,15 @@ static func save_scene(root: Node) -> void:
 				# carrying_power from a power fruit, upgrades...), not its place or links
 				players[pl.peer_id] = {"species": sp.species_name, "values": agent_values(sp, i)}
 				skip.append([sp.species_name, i])
+				# What it holds (a vacuum, a tool...): travels in its hands
+				if "holding" in sp and i < sp.holding.size() and sp.holding[i] != -1:
+					var h: Array = am.split_cid(sp.holding[i])
+					var isp = h[0]
+					var j: int = h[1]
+					if j < isp.entity_count and isp.active_alife_array[j] != 0:
+						players[pl.peer_id]["held"] = {"species": isp.species_name,
+								"values": agent_values(isp, j)}
+						skip.append([isp.species_name, j])
 		if cargo_from == root.scene_file_path:
 			for c in cargo:                       # loaded in the ship: gone from this world
 				skip.append([c["species"], c["index"]])
@@ -110,6 +119,9 @@ static func apply_player(sp, i: int, peer: int) -> void:
 	if s == null or s["species"] != sp.species_name:
 		return
 	players.erase(peer)
+	if s.has("held"):
+		var held: Dictionary = s["held"]
+		(func(): _give_held(sp, i, held)).call_deferred()   # once the character is fully made
 	if s.has("values"):
 		apply_values(sp, i, s["values"])
 		return
@@ -120,6 +132,28 @@ static func apply_player(sp, i: int, peer: int) -> void:
 	sp.current_life_state[i] = s["life"]
 	sp.current_size[i] = s["size"]
 	sp.current_biomass[i] = s["biomass"]
+
+
+## The item a player held when it left the last scene: made again, in its hands.
+static func _give_held(sp, i: int, held: Dictionary) -> void:
+	var am = sp.alifemanager
+	if am == null or i >= sp.entity_count or sp.active_alife_array[i] == 0:
+		return
+	if am.tick_running():
+		am.when_free(func(): _give_held(sp, i, held))
+		return
+	var isp = am.codex.species.get(held["species"])
+	if isp == null:
+		return
+	var j: int = isp.free_indices[isp.free_indices.size() - 1] if isp.free_indices.size() > 0 \
+			else isp.entity_count
+	var before: int = isp.active_entity_count
+	isp.Build_New_Life(sp.position_array[i], isp.seed_energy)
+	if isp.active_entity_count == before:
+		return                                    # world full
+	apply_values(isp, j, held["values"])
+	if not am.pick_up(sp, i, isp, j):
+		print("SceneMemory: the held %s couldn't go back in the hands: dropped" % held["species"])
 
 
 ## Per-agent arrays NOT carried over: its place, links to other agents, scratch, and arrays

@@ -316,6 +316,8 @@ func _load_cargo() -> void:
 			var p: Vector3 = sp.position_array[i]
 			if st == AlifeManager.HELD and i < sp.held_by.size() and sp.held_by[i] != -1:
 				var c := am.split_cid(sp.held_by[i])   # carried: where its carrier stands
+				if "pilot_id" in c[0] and c[1] < c[0].pilot_id.size() and c[0].pilot_id[c[1]] >= 0:
+					continue                      # in a player's hands: travels with it
 				p = c[0].position_array[c[1]]
 			if not _in_ship(p):
 				continue
