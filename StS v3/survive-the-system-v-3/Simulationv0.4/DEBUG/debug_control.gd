@@ -54,8 +54,8 @@ func _ready() -> void:
 	add_child(_layer)
 	_build_tooltip()
 	camera.follow_stopped.connect(_on_follow_stopped)
-	if menu != null:
-		menu.visible = false
+	#if menu != null:
+	#	menu.visible = false
 
 
 # --- Public ----------------------------------------------------------------------
@@ -82,8 +82,9 @@ func split_id(id: int) -> Array:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("menu_toggle"):
-		_toggle_menu()
-		get_viewport().set_input_as_handled()
+		#_toggle_menu()
+		#get_viewport().set_input_as_handled()
+		pass
 
 	elif event.is_action_pressed("sim_pause"):
 		if sim_manager.simulation_speed == 0:

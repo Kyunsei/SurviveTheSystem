@@ -15,7 +15,7 @@
 [ext_resource type="Script" uid="uid://cbbycsjug3oy0" path="res://Simulationv0.4/held_scene_manager.gd" id="9_ueuv1"]
 [ext_resource type="Script" uid="uid://ckvt014hdkps8" path="res://Simulationv0.4/player/player_control.gd" id="12_qijgx"]
 [ext_resource type="Script" uid="uid://cl7etd8s32kjr" path="res://Simulationv0.4/Network/netsession.gd" id="21_1bjow"]
-[ext_resource type="Script" uid="uid://cgatnf7j5s7cu" path="res://Simulationv0.4/world/ambiantsound.gd" id="22_nv2jh"]
+[ext_resource type="Script" path="res://Simulationv0.4/world/ambiantsound.gd" id="22_nv2jh"]
 [ext_resource type="AudioStream" uid="uid://w5t472uxepbd" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_03Trees.wav" id="23_h6det"]
 [ext_resource type="AudioStream" uid="uid://dkrfsi8r8f2aj" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_04Spider.wav" id="24_pqu6x"]
 [ext_resource type="AudioStream" uid="uid://btywbeiwsbmve" path="res://assets/Music/SurviveTheSystem_SDH_Music_Overworld_05JellyBees.wav" id="25_ejmsc"]
@@ -96,7 +96,6 @@ alifemanager = NodePath("../../AlifeManager")
 camera = NodePath("../../Control/PlayerControl/DebugCamera3D")
 
 [node name="UI_simulation" parent="." unique_id=2073576286 node_paths=PackedStringArray("alifemanager", "world", "render", "simulation_manager") instance=ExtResource("3_se6q8")]
-visible = false
 alifemanager = NodePath("../AlifeManager")
 world = NodePath("../World")
 render = NodePath("../RendererManager")
@@ -115,6 +114,7 @@ alifemanager = NodePath("../../AlifeManager")
 camera = NodePath("DebugCamera3D")
 picker = NodePath("../AgentPicker")
 planet_radius = 200.0
+show_key_hints = false
 hitbox_show_time = 0.2
 eat_circle_radius = 12.0
 
@@ -133,10 +133,13 @@ menu = NodePath("../../UI_simulation")
 sim_manager = NodePath("../..")
 
 [node name="Button" type="Button" parent="Control" unique_id=89043108]
-offset_right = 8.0
-offset_bottom = 8.0
+offset_left = 524.0
+offset_top = 59.0
+offset_right = 596.0
+offset_bottom = 101.0
 focus_mode = 0
-text = "PLAY"
+theme_override_font_sizes/font_size = 24
+text = "PLAY "
 
 [node name="NetSession" type="Node" parent="." unique_id=1263347805 node_paths=PackedStringArray("alifemanager", "sim_manager", "controller")]
 script = ExtResource("21_1bjow")

@@ -19,6 +19,7 @@ select_layer_option = NodePath("Panel/VBoxContainer/HBoxContainer/layer_select")
 select_species_option = NodePath("Panel/VBoxContainer/HBoxContainer/species_select")
 
 [node name="Panel" type="Panel" parent="." unique_id=1148373421]
+visible = false
 layout_mode = 0
 offset_left = 349.0
 offset_top = 108.0
@@ -144,7 +145,7 @@ world_rect = Rect2(0, 0, 240, 240)
 [node name="SubViewport" type="SubViewport" parent="Panel/SubViewportContainer" unique_id=1121761580]
 handle_input_locally = false
 size = Vector2i(350, 350)
-render_target_update_mode = 4
+render_target_update_mode = 0
 
 [node name="ColorRect2" type="ColorRect" parent="Panel/SubViewportContainer/SubViewport" unique_id=471571384]
 anchors_preset = 8
@@ -180,7 +181,7 @@ offset_right = 216.0
 offset_bottom = -22.0
 grow_horizontal = 2
 grow_vertical = 0
-text = "CLOSE"
+text = "OPEN MAP"
 
 [connection signal="item_selected" from="Panel/VBoxContainer/HBoxContainer/layer_select" to="." method="_on_layer_select_item_selected"]
 [connection signal="item_selected" from="Panel/VBoxContainer/HBoxContainer/species_select" to="." method="_on_species_select_item_selected"]

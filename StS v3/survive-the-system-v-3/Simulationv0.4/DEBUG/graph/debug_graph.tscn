@@ -14,6 +14,7 @@ grow_vertical = 2
 script = ExtResource("1_r7hfp")
 
 [node name="Panel" type="Panel" parent="." unique_id=1043781842]
+visible = false
 layout_mode = 0
 offset_left = 820.0
 offset_top = 11.0
@@ -46,6 +47,6 @@ offset_left = 831.0
 offset_top = 595.0
 offset_right = 1125.0
 offset_bottom = 626.0
-text = "CLOSE"
+text = "OPEN GRAPH"
 
 [connection signal="pressed" from="SHOW_HIDEButton" to="." method="_on_show_hide_button_pressed"]
