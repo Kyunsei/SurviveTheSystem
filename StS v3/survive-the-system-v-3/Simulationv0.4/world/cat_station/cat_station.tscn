@@ -10,14 +10,14 @@
 [ext_resource type="Texture2D" uid="uid://ohxtmwp66oew" path="res://assets/assets kyun/ground_texture128.png" id="3_td04e"]
 [ext_resource type="Texture2D" uid="uid://dtlvyieaet2kt" path="res://assets/assets kyun/texture_metal_1.png" id="5_pd00e"]
 [ext_resource type="PackedScene" uid="uid://dpnjd2pbf0wlc" path="res://Simulationv0.4/Machine/computer_settings.tscn" id="5_u5peu"]
-[ext_resource type="Script" path="res://Simulationv0.4/Machine/label_3d_input.gd" id="6_2s78a"]
+[ext_resource type="Script" uid="uid://bv00h7u1xtx16" path="res://Simulationv0.4/Machine/label_3d_input.gd" id="6_2s78a"]
 [ext_resource type="PackedScene" uid="uid://cdjuqmgccjjrk" path="res://Simulationv0.4/Machine/bank.tscn" id="6_44ftw"]
 [ext_resource type="PackedScene" uid="uid://0g1d855tsyda" path="res://Simulationv0.4/Machine/money_button.tscn" id="7_2m8pe"]
 [ext_resource type="PackedScene" uid="uid://bmw4qi7a5k3wp" path="res://Simulationv0.4/Machine/network_settings.tscn" id="7_uxnku"]
 [ext_resource type="PackedScene" uid="uid://cfk7de8702868" path="res://Simulationv0.4/Machine/machine_upgrade.tscn" id="8_06ssj"]
 [ext_resource type="Texture2D" uid="uid://belb5ipraimac" path="res://assets/assets kyun/grass_texture128.png" id="10_bv4gs"]
 [ext_resource type="Texture2D" uid="uid://d3riehjuhvo1r" path="res://assets/assets kyun/Bones_texture2.png" id="11_8wq6k"]
-[ext_resource type="Script" path="res://Simulationv0.4/Object/shopItem.gd" id="15_8wq6k"]
+[ext_resource type="Script" uid="uid://uf8c3cna17u1" path="res://Simulationv0.4/Object/shopItem.gd" id="15_8wq6k"]
 [ext_resource type="Texture2D" uid="uid://dy5s3d7ociiy1" path="res://Simulationv0.4/world/cat_station/space4.png" id="17_8wq6k"]
 [ext_resource type="PackedScene" uid="uid://detjtew0b2tek" path="res://Simulationv0.4/Machine/dna_machine.tscn" id="19_4nu37"]
 
@@ -214,15 +214,13 @@ emission_energy_multiplier = 16.0
 material = SubResource("StandardMaterial3D_gc7do")
 size = Vector2(6, 6)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fk680"]
-emission_enabled = true
-emission = Color(1, 1, 1, 1)
-emission_energy_multiplier = 16.0
-backlight = Color(1, 1, 1, 1)
+[sub_resource type="PlaneMesh" id="PlaneMesh_eat5h"]
+material = SubResource("StandardMaterial3D_gc7do")
+size = Vector2(6, 6)
 
-[sub_resource type="QuadMesh" id="QuadMesh_senyo"]
-material = SubResource("StandardMaterial3D_fk680")
-size = Vector2(10, 10)
+[sub_resource type="PlaneMesh" id="PlaneMesh_4nu37"]
+material = SubResource("StandardMaterial3D_gc7do")
+size = Vector2(6, 48)
 
 [sub_resource type="BoxMesh" id="BoxMesh_senyo"]
 size = Vector3(1, 25, 1)
@@ -507,41 +505,128 @@ mesh = SubResource("PlaneMesh_3w5cr")
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1517025738]
 environment = SubResource("Environment_2s78a")
 
-[node name="OmniLight3D" type="OmniLight3D" parent="." unique_id=873008988]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 76.4, 46.2, 98.70001)
-visible = false
-shadow_enabled = true
-omni_range = 150.0
-
 [node name="Stairs_back_up" type="Node3D" parent="." unique_id=845147645 groups=["navmesh_source"]]
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Stairs_back_up" unique_id=79800476 groups=["navmesh_source"]]
-transform = Transform3D(1, 0, 0, 0, -1, 8.742278e-08, 0, -8.742278e-08, -1, 79.5, 2.2000003, 50.2)
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Stairs_back_up" unique_id=79800476]
+transform = Transform3D(1, 0, 0, 0, -0.9659258, -0.25881895, 0, 0.25881895, -0.9659258, 79.5, 2.2000003, 50.2)
 mesh = SubResource("PlaneMesh_24kgy")
 
-[node name="MeshInstance3D2" type="MeshInstance3D" parent="Stairs_back_up" unique_id=475847234 groups=["navmesh_source"]]
-transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 72.1, 5.6000004, 41.2)
-mesh = SubResource("QuadMesh_senyo")
+[node name="MeshInstance3D3" type="MeshInstance3D" parent="Stairs_back_up" unique_id=1007949947]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 83.6, 2.2, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
 
-[node name="MeshInstance3D3" type="MeshInstance3D" parent="Stairs_back_up" unique_id=1208570760 groups=["navmesh_source"]]
-transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 64, 9.5, 41.2)
-mesh = SubResource("QuadMesh_senyo")
+[node name="MeshInstance3D4" type="MeshInstance3D" parent="Stairs_back_up" unique_id=153937487]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 84.4, 1, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
 
-[node name="MeshInstance3D4" type="MeshInstance3D" parent="Stairs_back_up" unique_id=1238056833 groups=["navmesh_source"]]
-transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 54.8, 13.5, 41.2)
-mesh = SubResource("QuadMesh_senyo")
+[node name="MeshInstance3D5" type="MeshInstance3D" parent="Stairs_back_up" unique_id=2038032177]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 85.8, -0.20000005, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
 
-[node name="MeshInstance3D5" type="MeshInstance3D" parent="Stairs_back_up" unique_id=1832961685 groups=["navmesh_source"]]
-transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 47.6, 18.8, 44.2)
-mesh = SubResource("QuadMesh_senyo")
+[node name="MeshInstance3D6" type="MeshInstance3D" parent="Stairs_back_up" unique_id=642678742]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 79.2, 6.1000004, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
 
-[node name="MeshInstance3D6" type="MeshInstance3D" parent="Stairs_back_up" unique_id=118949531 groups=["navmesh_source"]]
-transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 41.699997, 24.099998, 44.2)
-mesh = SubResource("QuadMesh_senyo")
+[node name="MeshInstance3D7" type="MeshInstance3D" parent="Stairs_back_up" unique_id=1221404738]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 80, 4.9, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
 
-[node name="MeshInstance3D7" type="MeshInstance3D" parent="Stairs_back_up" unique_id=543038512 groups=["navmesh_source"]]
-transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 36.6, 28.3, 44.2)
-mesh = SubResource("QuadMesh_senyo")
+[node name="MeshInstance3D11" type="MeshInstance3D" parent="Stairs_back_up" unique_id=1263354635]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 81.4, 3.6999996, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
+
+[node name="MeshInstance3D12" type="MeshInstance3D" parent="Stairs_back_up" unique_id=2054693295]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 76.2, 9.2, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
+
+[node name="MeshInstance3D13" type="MeshInstance3D" parent="Stairs_back_up" unique_id=891800215]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 77, 8, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
+
+[node name="MeshInstance3D14" type="MeshInstance3D" parent="Stairs_back_up" unique_id=1069627135]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 78.4, 6.7999997, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
+
+[node name="MeshInstance3D15" type="MeshInstance3D" parent="Stairs_back_up" unique_id=1561805854]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 71.799995, 13.1, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
+
+[node name="MeshInstance3D16" type="MeshInstance3D" parent="Stairs_back_up" unique_id=2097998964]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 72.6, 11.9, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
+
+[node name="MeshInstance3D17" type="MeshInstance3D" parent="Stairs_back_up" unique_id=1871176058]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 74, 10.699999, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
+
+[node name="MeshInstance3D18" type="MeshInstance3D" parent="Stairs_back_up" unique_id=666324050]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 64.59999, 16.2, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
+
+[node name="MeshInstance3D19" type="MeshInstance3D" parent="Stairs_back_up" unique_id=639117404]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 65.399994, 15, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
+
+[node name="MeshInstance3D20" type="MeshInstance3D" parent="Stairs_back_up" unique_id=169152892]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 66.799995, 13.8, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
+
+[node name="MeshInstance3D21" type="MeshInstance3D" parent="Stairs_back_up" unique_id=272091712]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 60.199993, 20.1, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
+
+[node name="MeshInstance3D22" type="MeshInstance3D" parent="Stairs_back_up" unique_id=1551745447]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 60.999996, 18.9, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
+
+[node name="MeshInstance3D23" type="MeshInstance3D" parent="Stairs_back_up" unique_id=1799160593]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 62.399998, 17.699999, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
+
+[node name="MeshInstance3D24" type="MeshInstance3D" parent="Stairs_back_up" unique_id=1097919784]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 54.999992, 22.2, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
+
+[node name="MeshInstance3D25" type="MeshInstance3D" parent="Stairs_back_up" unique_id=1297329614]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 55.799995, 21, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
+
+[node name="MeshInstance3D26" type="MeshInstance3D" parent="Stairs_back_up" unique_id=751281948]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 57.199997, 19.800001, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
+
+[node name="MeshInstance3D27" type="MeshInstance3D" parent="Stairs_back_up" unique_id=1474165347]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 50.599995, 26.100002, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
+
+[node name="MeshInstance3D30" type="MeshInstance3D" parent="Stairs_back_up" unique_id=1482563510]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 47.799995, 27.100002, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
+
+[node name="MeshInstance3D28" type="MeshInstance3D" parent="Stairs_back_up" unique_id=1404130188]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 51.399998, 24.900002, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
+
+[node name="MeshInstance3D29" type="MeshInstance3D" parent="Stairs_back_up" unique_id=667952817]
+transform = Transform3D(4.5237126e-08, 0.017452404, -0.99984765, -8.740946e-08, -0.99984765, -0.017452404, -1, 8.818564e-08, -4.3704727e-08, 52.8, 23.7, 39.7)
+mesh = SubResource("PlaneMesh_eat5h")
+
+[node name="MeshInstance3D2" type="MeshInstance3D" parent="Stairs_back_up" unique_id=226332032 groups=["navmesh_source"]]
+transform = Transform3D(-4.3711392e-08, 0.58778524, 0.809017, 0, 0.809017, -0.58778524, -1.0000001, -2.569291e-08, -3.5363257e-08, 68.8, 14, 39.7)
+visible = false
+mesh = SubResource("PlaneMesh_4nu37")
+
+[node name="MeshInstance3D8" type="MeshInstance3D" parent="Stairs_back_up" unique_id=2087889384]
+transform = Transform3D(0.8660254, 0.12940948, -0.4829629, 0, -0.9659258, -0.25881895, -0.5, 0.22414379, -0.83651626, 79.5, 2.2000003, 50.2)
+mesh = SubResource("PlaneMesh_24kgy")
+
+[node name="MeshInstance3D9" type="MeshInstance3D" parent="Stairs_back_up" unique_id=1450541460]
+transform = Transform3D(-0.7071068, 0.18301262, -0.68301266, 7.450581e-09, -0.9659258, -0.25881895, -0.7071067, -0.1830126, 0.6830127, 79.5, 2.2000003, 50.2)
+mesh = SubResource("PlaneMesh_24kgy")
+
+[node name="MeshInstance3D10" type="MeshInstance3D" parent="Stairs_back_up" unique_id=795816447]
+transform = Transform3D(-0.99999994, 2.9802322e-08, 2.9802322e-08, 7.450582e-09, -0.9659258, -0.25881895, 5.9604645e-08, -0.25881892, 0.9659258, 79.5, 2.2000003, 50.2)
+mesh = SubResource("PlaneMesh_24kgy")
 
 [node name="Ship_lamps" type="Node3D" parent="." unique_id=1277849462]
 
