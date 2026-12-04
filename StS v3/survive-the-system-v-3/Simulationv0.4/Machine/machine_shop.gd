@@ -42,6 +42,8 @@ signal sold                                   # something sold / emptied from th
 @export var spawn_distance := 2.0
 ## Random spread around that spot, so several items don't stack exactly (world units).
 @export var spawn_spread := 0.3
+## Items per row in the menu (2: long catalogs stay on the screen).
+@export var columns := 2
 ## Icon size in the menu, in pixels.
 @export var icon_size := 28
 ## false: the Action key always opens the menu, even with something in your hands (sell it
@@ -54,7 +56,7 @@ signal sold                                   # something sold / emptied from th
 var _menu := CanvasLayer.new()
 var _panel := PanelContainer.new()
 var _credits_label := Label.new()
-var _list := VBoxContainer.new()
+var _list := GridContainer.new()
 var _customer_sp = null                       # who has the menu open
 var _customer_i := -1
 var _player: PlayerController = null          # found in the scene: frees / restores the mouse
@@ -572,6 +574,9 @@ func _build_menu() -> void:
 	_sell_button.visible = false
 	col.add_child(_sell_button)
 
+	_list.columns = maxi(columns, 1)
+	_list.add_theme_constant_override("h_separation", 6)
+	_list.add_theme_constant_override("v_separation", 4)
 	col.add_child(_list)
 
 	var close := Button.new()

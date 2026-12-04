@@ -495,6 +495,9 @@ follow_tilt = false
 
 [node name="DNA_machine" parent="Fabricatorpart" unique_id=1784201092 instance=ExtResource("19_4nu37")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 94.8944, 29.60944, 101.6658)
+follow_view = false
+ride_enabled = false
+follow_tilt = false
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1771770310 groups=["navmesh_source"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 100, 0, 100)
